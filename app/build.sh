@@ -1,0 +1,20 @@
+#!/bin/zsh
+# Builds "Listen Brother.app" next to this folder.
+set -e
+cd "${0:A:h}"
+swift build -c release
+BIN=$(swift build -c release --show-bin-path); APP="../Listen Brother.app"
+rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/web"
+cp "$BIN/TeachMe" "$APP/Contents/MacOS/"
+cp -R "$BIN"/*.bundle "$APP/Contents/Resources/"
+cp AppIcon.icns "$APP/Contents/Resources/"
+cp web/* ../prompts/*.md "$APP/Contents/Resources/web/"
+cat > "$APP/Contents/Info.plist" <<'P'
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>
+<key>CFBundleName</key><string>Listen Brother</string><key>CFBundleIdentifier</key><string>local.teachme</string><key>CFBundleExecutable</key><string>TeachMe</string>
+<key>CFBundleIconFile</key><string>AppIcon</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>1.1</string><key>CFBundleVersion</key><string>1</string>
+<key>LSMinimumSystemVersion</key><string>26.0</string><key>NSHighResolutionCapable</key><true/>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoadsInWebContent</key><true/><key>NSAllowsLocalNetworking</key><true/></dict></dict></plist>
+P
+codesign --force --deep -s - "$APP"
+echo "Built $APP"
