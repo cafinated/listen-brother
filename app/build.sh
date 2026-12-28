@@ -8,6 +8,9 @@ rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/web"
 cp "$BIN/TeachMe" "$APP/Contents/MacOS/"
 cp -R "$BIN"/*.bundle "$APP/Contents/Resources/"
 cp AppIcon.icns "$APP/Contents/Resources/"
+# The app carries the licences of the code inside it.
+L="$APP/Contents/Resources/Licenses"; mkdir "$L"; cp ../LICENSE ../THIRD-PARTY-LICENSES.md "$L/"
+cp .build/checkouts/FluidAudio/LICENSE "$L/FluidAudio-LICENSE"; cp -R .build/checkouts/FluidAudio/ThirdPartyLicenses "$L/FluidAudio-ThirdPartyLicenses"
 cp web/* ../prompts/*.md "$APP/Contents/Resources/web/"
 cat > "$APP/Contents/Info.plist" <<'P'
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>

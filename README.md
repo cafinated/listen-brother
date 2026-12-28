@@ -20,15 +20,23 @@ You say how much time you have, from 3 minutes to "Take your time". You can ask 
 
 Teaching, Summarize and questions send your material to the AI you choose. The app never sees your password: you sign in on the AI's own page.
 
-## Build it
+## Download
 
-You need an Apple silicon Mac with macOS 26 or later, and Xcode. For lessons you also need [Claude Code](https://claude.com/claude-code) or the [ChatGPT app](https://chatgpt.com/download), signed in.
+[Download Listen Brother](https://github.com/cafinated/listen-brother/releases/latest/download/Listen-Brother.zip), unzip it and move it to Applications. You need an Apple silicon Mac with macOS 26 or later.
+
+Apple hasn't checked this app, so your Mac blocks it the first time. To open it anyway, try to open it once, then go to System Settings > Privacy & Security and press **Open Anyway**.
+
+The first time it speaks, it downloads the Kokoro voice, about 1.3 GB. For lessons and summaries you also need [Claude Code](https://claude.com/claude-code) or the [ChatGPT app](https://chatgpt.com/download), signed in.
+
+## Build it yourself
+
+You also need Xcode.
 
 ```bash
 app/build.sh
 ```
 
-This makes `Listen Brother.app` in this folder. The first time it runs, it downloads the Kokoro voice, about 1.3 GB.
+This makes `Listen Brother.app` in this folder.
 
 The logic test needs Node: `node app/core.test.js`
 
@@ -38,4 +46,4 @@ The logic test needs Node: `node app/core.test.js`
 - `app/web`: the screens
 - `prompts`: what the AI is asked to do
 
-Code by others is listed in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
+Listen Brother is under the [MIT licence](LICENSE). Code by others is listed in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
