@@ -215,6 +215,10 @@ private func check() async {
             print("took \(Date().timeIntervalSince(start))s"); continue
         }
         let parts = arg.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+        if parts.first == "listenbrother" {   // what a link from the browser would put in the box
+            Anywhere.shared.open(URL(string: arg)!); try? await Task.sleep(for: .seconds(1))
+            print("\n=== \(arg)\n\((try? await Bridge.shared.web.evaluateJavaScript("$('input').value")) ?? "")"); continue
+        }
         if parts.count == 2, parts[0] == "js" {   // runs a test script in the page, such as app/flow.test.js, and takes a picture
             let web = Bridge.shared.web
             while (try? await web.evaluateJavaScript("typeof selfShow")) as? String != "function" { try? await Task.sleep(for: .milliseconds(200)) }
