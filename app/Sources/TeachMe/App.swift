@@ -1,15 +1,20 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 import WebKit
 
 func webFile(_ name: String) -> URL { Bundle.main.resourceURL!.appending(path: "web/" + name) }
 
 @main
 struct TeachMeApp: App {
-    init() { if CommandLine.arguments.contains("--check") { Task { await check() } } }
+    @ObservedObject private var bridge = Bridge.shared
+    init() { if CommandLine.arguments.contains("--check") { Task { await check() } } else { DispatchQueue.main.async { Anywhere.shared.start() } } }
     var body: some Scene {
-        Window("Listen Brother", id: "main") { WebView().ignoresSafeArea(edges: .bottom).frame(minWidth: 820, minHeight: 600) }
-            .defaultSize(width: 1200, height: 820)
+        Window("Listen Brother", id: "main") {
+            WebView().ignoresSafeArea(edges: .bottom).frame(minWidth: bridge.mini ? 380 : 820, minHeight: bridge.mini ? 150 : 600)
+                .onOpenURL { Anywhere.shared.open($0) }
+        }
+        .defaultSize(width: 1200, height: 820)
     }
 }
 
@@ -20,21 +25,29 @@ struct WebView: NSViewRepresentable {
 
 /// Answers the requests that web/index.html makes with call(op, …).
 @MainActor
-final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKUIDelegate, WKNavigationDelegate {
+final class Bridge: NSObject, ObservableObject, WKScriptMessageHandlerWithReply, WKUIDelegate, WKNavigationDelegate {
     static let shared = Bridge()   // one voice engine, however often SwiftUI rebuilds its views
     let web: WKWebView
     private let ai = AI()
     private let voices = Voices()
+    private let ear = Ear()
+    private var recording: Task<Void, Error>?
+    @Published var mini = false
+    private var fullFrame: NSRect?
 
     override init() {
         let config = WKWebViewConfiguration()
         config.mediaTypesRequiringUserActionForPlayback = []
+        if CommandLine.arguments.contains("--check") { config.websiteDataStore = .nonPersistent() }   // tests start fresh and never touch the user's settings
         web = WKWebView(frame: .zero, configuration: config)
         super.init()
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "app")
         (web.uiDelegate, web.navigationDelegate) = (self, self)
         web.loadFileURL(webFile("index.html"), allowingReadAccessTo: webFile(""))
     }
+
+    /// Runs something in the page.
+    func page(_ script: String, _ values: [String: Any] = [:]) { web.callAsyncJavaScript(script, arguments: values, in: nil, in: .page) { _ in } }
 
     func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
         guard let m = message.body as? [String: Any], let op = m["op"] as? String else { return (nil, "Bad request") }
@@ -51,7 +64,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKUIDelegate, WKN
             let s: Source
             if let data = Data(base64Encoded: string("data")), !data.isEmpty { s = try await .file(string("name"), data) }
             else if !string("url").isEmpty { s = try await .link(string("url"), reader: options("reader")) }
-            else { s = .pasted(string("text")) }
+            else { s = .pasted(string("text"), title: string("title")) }
             return try s.save(link: string("url"))
         case "page":
             return try Source.saved(string("doc")).page(m["i"] as? Int ?? 0)?.base64EncodedString() ?? ""
@@ -62,8 +75,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKUIDelegate, WKN
                 guard let id = p["doc"] as? String, let i = p["i"] as? Int, let jpeg = try? Source.saved(id).page(i) else { return nil }
                 return (p["label"] as? String ?? "", jpeg)
             }
-            return try await ai.ask(options("ai"), string("prompt"), pictures: pictures, session: string("session"), resume: m["resume"] as? Bool ?? false,
-                                    name: string("name"), folder: Store.chatFolder(string("project")))
+            let session = string("session")
+            return try await ai.ask(options("ai"), string("prompt"), pictures: pictures, session: session, resume: m["resume"] as? Bool ?? false,
+                                    name: string("name"), folder: Store.chatFolder(string("project"))) { self.page("streamed(id, text)", ["id": session, "text": $0 ?? NSNull()]) }
         case "list":
             return Store.list(string("kind"))
         case "load":
@@ -73,7 +87,27 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKUIDelegate, WKN
         case "delete":
             try Store.delete(string("kind"), string("id")); return true
         case "cancel":
-            ai.cancel(); return true
+            ai.cancel(string("session")); return true
+        case "voices":
+            return Voices.list()
+        case "inbox":
+            return Anywhere.shared.take()
+        case "grab":
+            return try await Anywhere.shared.grab()?.base64EncodedString() ?? ""
+        case "listen":
+            try await ear.start(string("language")) { self.page("heard(text)", ["text": $0]) }; return true
+        case "stopListening":
+            ear.stop(); return true
+        case "mini":
+            return setMini(m["on"] as? Bool ?? false)
+        case "saveAudio":
+            return try await saveAudio(string("name"), m["parts"] as? [[String: Any]] ?? [], m["gap"] as? Double ?? 0.3)
+        case "stopAudio":
+            recording?.cancel(); return true
+        case "update":
+            var r = URLRequest(url: URL(string: "https://api.github.com/repos/cafinated/listen-brother/releases/latest")!, timeoutInterval: 15); r.setValue("app", forHTTPHeaderField: "User-Agent")
+            let release = try JSONSerialization.jsonObject(with: await URLSession.shared.data(for: r).0) as? [String: Any]
+            return ["here": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "", "latest": (release?["tag_name"] as? String ?? "").trimmingPrefix("v").description]
         case "settings":
             async let claude = AI.claudeStatus(), chatGPT = AI.chatGPTStatus()
             var servers: [String: Any] = [:]
@@ -85,8 +119,8 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKUIDelegate, WKN
             let key = string("key"), show = { [web] (part: Double) in web.callAsyncJavaScript("installing(key, part)", arguments: ["key": key, "part": min(part, 1)], in: nil, in: .page) { _ in } }
             if string("engine").isEmpty { try await Local.install(string("address"), string("model"), show) } else { try await voices.install(string("engine"), show) }
             return true
-        case "website":   // only the download pages that Settings offers
-            guard let page = ["claude": "https://claude.com/claude-code", "chatgpt": "https://chatgpt.com/download", "ollama": "https://ollama.com/download"][string("id")] else { throw Failure("Unknown page.") }
+        case "website":   // only the download pages that the app offers
+            guard let page = ["claude": "https://claude.com/claude-code", "chatgpt": "https://chatgpt.com/download", "ollama": "https://ollama.com/download", "update": "https://github.com/cafinated/listen-brother/releases/latest"][string("id")] else { throw Failure("Unknown page.") }
             return NSWorkspace.shared.open(URL(string: page)!)
         case "copy":
             NSPasteboard.general.clearContents(); return NSPasteboard.general.setString(string("text"), forType: .string)
@@ -98,13 +132,46 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKUIDelegate, WKN
     }
 
     private func savePDF(_ name: String) async throws -> Bool {
-        guard let window = web.window else { return false }
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.pdf]
-        panel.nameFieldStringValue = name.replacing("/", with: "-").replacing(":", with: "-") + ".pdf"
-        guard await panel.beginSheetModal(for: window) == .OK, let url = panel.url else { return false }
+        guard let window = web.window, let url = await place(name, .pdf, "pdf") else { return false }
         writePDF(url, window)
         return true
+    }
+
+    /// Asks where to save a file.
+    private func place(_ name: String, _ type: UTType, _ ending: String) async -> URL? {
+        guard let window = web.window else { return nil }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [type]
+        panel.nameFieldStringValue = name.replacing("/", with: "-").replacing(":", with: "-") + "." + ending
+        return await panel.beginSheetModal(for: window) == .OK ? panel.url : nil
+    }
+
+    /// Speaks every part, { text, voice }, into one audio file.
+    private func saveAudio(_ name: String, _ parts: [[String: Any]], _ gap: Double) async throws -> Bool {
+        guard let url = await place(name, .mpeg4Audio, "m4a") else { return false }
+        return try await writeAudio(parts, to: url, gap)
+    }
+    func writeAudio(_ parts: [[String: Any]], to url: URL, _ gap: Double) async throws -> Bool {
+        recording?.cancel()
+        let awake = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Saving audio")
+        defer { ProcessInfo.processInfo.endActivity(awake) }
+        let task = Task { try await Recorder.write(parts.count, to: url, gap: gap, { try await self.voices.say(parts[$0]["text"] as? String ?? "", parts[$0]["voice"] as? [String: Any] ?? [:]) }) { self.page("window.recording?.(part)", ["part": $0]) } }
+        recording = task
+        do { try await task.value; return true } catch is CancellationError { return false }
+    }
+
+    /// A small window that stays above other apps, and back.
+    private func setMini(_ on: Bool) -> Bool {
+        guard let window = web.window, on != mini else { return mini }
+        if on { fullFrame = window.frame }
+        mini = on
+        DispatchQueue.main.async {   // after SwiftUI has changed the smallest size it allows
+            window.level = on ? .floating : .normal
+            window.collectionBehavior = on ? [.canJoinAllSpaces, .fullScreenAuxiliary] : [.fullScreenPrimary]
+            let screen = window.screen?.visibleFrame ?? .zero
+            window.setFrame(on ? NSRect(x: screen.maxX - 480, y: screen.maxY - 230, width: 460, height: 210) : self.fullFrame ?? NSRect(x: screen.midX - 600, y: screen.midY - 410, width: 1200, height: 820), display: true, animate: true)
+        }
+        return on
     }
 
     func writePDF(_ url: URL, _ window: NSWindow) {
@@ -139,6 +206,11 @@ private func check() async {
     for (n, arg) in CommandLine.arguments.dropFirst(2).enumerated() {
         if arg.hasPrefix("call:"), let m = try? JSONSerialization.jsonObject(with: Data(arg.dropFirst(5).utf8)) as? [String: Any] {
             let start = Date()
+            if m["op"] as? String == "writeAudio" {   // saving audio without the save panel
+                let url = URL.temporaryDirectory.appending(path: "teachme-check.m4a")
+                do { print("\n=== audio \(try await Bridge.shared.writeAudio(m["parts"] as? [[String: Any]] ?? [], to: url, 0.3)) \(url.path)") } catch { print("\n=== audio FAILED: \(error.localizedDescription)") }
+                continue
+            }
             do { print("\n=== \(arg.prefix(200))\n\(String(describing: try await Bridge.shared.answer(m["op"] as? String ?? "", m)).prefix(m["show"] as? Int ?? 1500))") } catch { print("\n=== \(arg.prefix(200))\nFAILED: \(error.localizedDescription)") }
             print("took \(Date().timeIntervalSince(start))s"); continue
         }
@@ -161,7 +233,7 @@ private func check() async {
         do {
             let s = arg.hasPrefix("http") ? try await Source.link(arg) : try await Source.file((arg as NSString).lastPathComponent, Data(contentsOf: URL(fileURLWithPath: arg)))
             print("\n=== \(arg)\ntitle: \(s.title)\npages: \(s.pages), page 1 picture: \(s.page(0)?.count ?? 0) bytes, characters: \(s.text.count)\n\(s.text.prefix(4000))\n…\n\(s.text.suffix(300))")
-        } catch { print("\n=== \(arg)\nFAILED: \(error.localizedDescription)") }
+        } catch { print("\n=== \(arg)\nFAILED: \(error.localizedDescription) \((error as NSError).userInfo["WKJavaScriptExceptionMessage"] ?? "")") }
     }
     do {
         let voices = Voices(); _ = try await voices.say("", [:])

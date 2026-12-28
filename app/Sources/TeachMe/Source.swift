@@ -11,6 +11,7 @@ final class Source {
     private let pdf: PDFDocument?
     private let photo: Data?
     private var original: Data?
+    private var chapters: [(title: String, text: String)] = []
     private static var opened: [String: Source] = [:]
     var pages: Int { pdf?.pageCount ?? (photo == nil ? 0 : 1) }
 
@@ -21,7 +22,8 @@ final class Source {
     /// Keeps it in the library, so lessons can be reopened later.
     func save(link: String) throws -> [String: Any] {
         let id = UUID().uuidString.lowercased()
-        let meta: [String: Any] = ["id": id, "title": title, "pages": pages, "words": text.split(whereSeparator: \.isWhitespace).count, "link": link]
+        var meta: [String: Any] = ["id": id, "title": title, "pages": pages, "words": text.split(whereSeparator: \.isWhitespace).count, "link": link]
+        if chapters.count > 1 { meta["chapters"] = chapters.map { ["title": $0.title, "length": $0.text.utf16.count] as [String: Any] } }   // the text is the chapters, with a blank line between
         if let data = photo ?? original { try data.write(to: Store.file("docs", id, "bin")) }
         try Store.save("docs", id, String(decoding: JSONSerialization.data(withJSONObject: ["meta": meta, "text": text]), as: UTF8.self))
         Self.opened[id] = self; original = nil
@@ -44,15 +46,18 @@ final class Source {
         return Self.jpeg(page.thumbnail(of: Self.fit(page.bounds(for: .cropBox).size, 1400), for: .cropBox))
     }
 
-    static func pasted(_ text: String) -> Source {
-        let first = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? "Pasted text"
+    static func pasted(_ text: String, title: String = "") -> Source {
+        let first = !title.isEmpty ? title : text.split(whereSeparator: \.isNewline).first.map(String.init) ?? "Pasted text"
         return Source(title: first.count > 80 ? String(first.prefix(77)) + "…" : first, text: text)
     }
 
     static func file(_ name: String, _ data: Data) async throws -> Source {
         let title = (name as NSString).deletingPathExtension
         let source: Source
-        if data.starts(with: Data("%PDF".utf8)) {
+        if data.starts(with: Data("PK".utf8)), let archive = try await Archive.open(data) {
+            source = Source(title: archive.title.isEmpty ? title : archive.title, text: archive.chapters.map(\.text).joined(separator: "\n\n"))
+            source.chapters = archive.chapters
+        } else if data.starts(with: Data("%PDF".utf8)) {
             guard let pdf = PDFDocument(data: data), !pdf.isLocked else { throw Failure("This PDF is damaged or needs a password.") }
             var parts: [String] = []
             for i in 0..<pdf.pageCount {
@@ -74,7 +79,7 @@ final class Source {
         } else if let doc = try? NSAttributedString(data: data, options: [:], documentAttributes: nil) {   // Word, RTF
             source = Source(title: title, text: doc.string)
         } else {
-            throw Failure("I can't open this kind of file. Try a PDF, a photo, or a Word or text file.")
+            throw Failure("I can't open this kind of file. Try a PDF, a photo, or a Word, PowerPoint, EPUB or text file.")
         }
         // A photo of only a drawing has no words, but Claude can still teach it.
         if source.photo == nil, source.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { throw Failure("I couldn't find any text in this file.") }
@@ -83,9 +88,9 @@ final class Source {
 
     static func link(_ address: String, reader: [String: Any] = [:]) async throws -> Source {
         guard let url = URL(string: address), ["http", "https"].contains(url.scheme?.lowercased()) else { throw Failure("That doesn't look like a web link.") }
-        if let host = url.host()?.lowercased(), ["youtube.com", "youtu.be", "vimeo.com"].contains(where: { host == $0 || host.hasSuffix("." + $0) }) {
-            throw Failure("This is a video, and I can only read text. Open its transcript, copy it and paste it here.")   // the page itself holds only the description
-        }
+        func site(_ names: String...) -> Bool { let host = url.host()?.lowercased() ?? ""; return names.contains { host == $0 || host.hasSuffix("." + $0) } }
+        if site("youtube.com", "youtu.be") { return try await ArticleLoader().video(url) }
+        if site("vimeo.com") { throw Failure("I can only read YouTube videos. Open this one's transcript, copy it and paste it here.") }   // the page itself holds only the description
         var request = URLRequest(url: url, timeoutInterval: 25)
         request.setValue("application/pdf,text/html;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
         if let (data, response) = try? await URLSession.shared.data(for: request), data.starts(with: Data("%PDF".utf8)) {
@@ -186,6 +191,34 @@ private final class ArticleLoader: NSObject, WKNavigationDelegate, WKScriptMessa
             throw Failure("I opened this link but found no article on it. It may need a sign-in, or be a video or an app. Copy the text and paste it here instead.")
         }
         return .article(page["title"] as? String ?? url.host() ?? "Article", id == "local" ? try await Cleaner.clean(text, reader) : text)
+    }
+
+    /// A video's own transcript, read from the panel YouTube shows when someone presses "Show transcript".
+    func video(_ url: URL) async throws -> Source {
+        web.navigationDelegate = self
+        web.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"   // the plain web view gets an old page without transcripts
+        let timeout = Task { try await Task.sleep(for: .seconds(25)); self.finish(nil) }
+        defer { timeout.cancel(); web.stopLoading(); web.configuration.userContentController.removeAllScriptMessageHandlers() }
+        try await withCheckedThrowingContinuation { done = $0; web.load(URLRequest(url: url)) }
+        let script = """
+            const wait = ms => new Promise(r => setTimeout(r, ms)), has = !!window.ytInitialPlayerResponse?.captions; let parts = [];
+            for (let i = 0; i < 30 && !parts.length; i++) {
+              document.querySelector('#description #expand, tp-yt-paper-button#expand')?.click();
+              if (i % 6 === 1) [...document.querySelectorAll('button')].find(b => /transcript/i.test(b.getAttribute('aria-label') || b.textContent))?.click();
+              await wait(500);
+              parts = [...document.querySelectorAll('ytd-transcript-segment-renderer .segment-text')]; if (!parts.length) parts = [...document.querySelectorAll('transcript-segment-view-model span')];
+            }
+            return { title: document.title.replace(/ - YouTube$/, ''), has, text: parts.map(p => p.textContent.trim()).filter(t => t && !/^[\\d:]+$/.test(t)).join(' ').replace(/\\[[^\\]]{1,30}\\]/g, '').replace(/\\s+/g, ' ') };
+            """
+        var page: [String: Any]?
+        for _ in 0..<3 where page == nil {   // YouTube sometimes reloads itself, which stops the script
+            page = try? await web.callAsyncJavaScript(script, contentWorld: .page) as? [String: Any]
+            if page == nil { try await Task.sleep(for: .seconds(2)) }
+        }
+        guard let page, let text = page["text"] as? String, Self.words(page) > 20 else {
+            throw Failure(page?["has"] as? Bool == true ? "YouTube didn't show this video's transcript. Try again, or copy the transcript and paste it here." : "This video has no transcript, so there is nothing I can read.")
+        }
+        return .article(page["title"] as? String ?? "Video", text)
     }
 
     private static func words(_ page: [String: Any]?) -> Int { (page?["text"] as? String ?? "").split(whereSeparator: \.isWhitespace).count }

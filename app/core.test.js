@@ -25,4 +25,17 @@ assert.deepEqual([c.ticks([0, 97]), c.ticks([-3, 3]), c.ticks([5, 5])], [[0, 20,
 assert.equal(c.onScreen('The N P V is a plan A tool for G P Us.'), 'The NPV is a plan A tool for GPUs.');
 assert.deepEqual([c.cropRange(20, 50), c.cropRange(2, 99), c.cropRange(), c.cropRange(60, 20)], [[.16, .54], [0, 1], [0, 1], [0, 1]]);
 assert.throws(() => c.flatten([]));
+assert.deepEqual(c.flatten([{ beats: ['A: Hi.', 'B: So, why?'] }], true).map(b => b.who + b.say), ['AHi.', 'BSo, why?']);
+assert.equal(c.flatten([{ beats: ['A: stays'] }])[0].say, 'A: stays');
+const whole = JSON.stringify({ title: 'A "b" {', scenes: [{ title: '}]', visual: { items: [{ a: '\\"' }] }, beats: ['x'] }, { title: 'two', beats: ['y'] }], quiz: [{ q: 'z' }] });
+const counts = [...whole].map((_, i) => c.partialLesson(whole.slice(0, i + 1)).scenes.length);
+assert.deepEqual(counts, [...counts].sort()); assert.deepEqual(new Set(counts), new Set([0, 1, 2]));        // grows, never breaks
+assert.deepEqual(c.partialLesson(whole), { title: 'A "b" {', scenes: JSON.parse(whole).scenes });
+assert.deepEqual(c.sentences('One. Two three. नमस्ते। ठीक है।').map(s => s.trim()), ['One.', 'Two three.', 'नमस्ते।', 'ठीक है।']);
+assert.deepEqual([0, .3, .99, 1].map(p => c.spokenAt(['One. ', 'Two three four. ', 'End.'], p)), [0, 1, 2, 2]);
+const book = { title: 'B', text: 'One\n\nFirst text.\n\nTwo\n\nSecond.', chapters: [{ title: 'One', length: 16 }, { title: 'Two', length: 12 }] };
+assert.deepEqual(c.chaptersOf(book).map(x => x.text), ['One\n\nFirst text.', 'Two\n\nSecond.']);
+assert.deepEqual(c.readingScenes([book, { title: 'C', text: '***' }]).map(s => s.title + s.beats.length), ['One2', 'Two2']);
+let q = c.reviewNext({ q: 1 }, false, 0); assert.equal(q.due, 2 * 864e5); q = c.reviewNext(q, true, 0); assert.equal(q.due, 5 * 864e5); q = c.reviewNext(q, true, 0); assert.equal(c.reviewNext(q, true, 0), null); assert.equal(c.reviewNext(q, false, 0).step, 0);
+assert.deepEqual([c.newer('1.10', '1.9'), c.newer('1.2', '1.2.0'), c.newer('1.1', '1.2'), c.newer('', '1.2')], [true, false, false, false]);
 console.log('core OK');

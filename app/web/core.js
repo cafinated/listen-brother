@@ -53,12 +53,47 @@ function parseAnswer(text) {
   return x;
 }
 
-// Turns scenes into a flat list of spoken beats that know their scene and place in it.
-function flatten(scenes) {
-  const beats = scenes.flatMap((s, scene) => (s.beats || []).map((say, n) => ({ say, scene, n })).filter(b => typeof b.say === 'string' && b.say.trim()));
+// Turns scenes into a flat list of spoken beats that know their scene and place in it. In a conversation each beat starts with "A: " or "B: ".
+function beatsOf(scenes, two) {
+  return scenes.flatMap((s, scene) => (Array.isArray(s?.beats) ? s.beats : []).map((say, n) => ({ say, scene, n })).filter(b => typeof b.say === 'string' && b.say.trim()))
+    .map(b => { const m = two && b.say.match(/^\s*([AB])\s*:\s*(\S[^]*)/); return m ? { ...b, say: m[2], who: m[1] } : b });
+}
+function flatten(scenes, two) {
+  const beats = beatsOf(scenes, two);
   if (!beats.length) throw new Error('The lesson came back empty.');
   return beats;
 }
+
+// The title and every finished scene of an answer that is still being written, so listening can start early.
+function partialLesson(text) {
+  const start = /"scenes"\s*:\s*\[/.exec(text), scenes = [], title = /"title"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(text)?.[1];
+  if (!start) return { title: '', scenes };
+  for (let i = start.index + start[0].length, depth = 0, quoted = false, from = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) { if (c === '\\') i++; else if (c === '"') quoted = false; continue }
+    if (c === '"') quoted = true;
+    else if (c === '{' || c === '[') { if (!depth++) from = i }
+    else if (c === '}' || c === ']') {
+      if (!depth) break;   // the end of the scenes
+      if (!--depth) try { scenes.push(JSON.parse(text.slice(from, i + 1))) } catch { break }
+    }
+  }
+  return { title: title && start.index > text.indexOf(title) ? JSON.parse(title) : '', scenes };
+}
+
+// Sentences of one spoken part, and which one is being said once `part` (0 to 1) of it has played. shortcut: guessed from length, use the voice's own timings if it drifts
+const sentences = text => [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)].map(s => s.segment);
+function spokenAt(list, part) { let left = part * list.join('').length, i = 0; while (i < list.length - 1 && left >= list[i].length) left -= list[i++].length; return i }
+
+// A book's text is its chapters with a blank line between them.
+function chaptersOf(d) { let at = 0; return (d.chapters || []).map(c => { const text = d.text.slice(at, at + c.length); at += c.length + 2; return { title: c.title, text } }) }
+const readingScenes = docs => docs.flatMap(d => (d.chapters ? chaptersOf(d) : [d]).map(c => ({ title: c.title, beats: readingBeats(c.text).map(b => b.say) }))).filter(s => s.beats.length);
+
+// Missed quiz questions come back after 2, 5 and 14 days. A right answer moves on, a wrong one starts again. Returns null once it is learned.
+const DAYS = [2, 5, 14];
+function reviewNext(q, good, now) { const step = good ? (q.step ?? -1) + 1 : 0; return step < DAYS.length ? { ...q, step, due: now + DAYS[step] * 864e5 } : null }
+
+const newer = (a, b) => { const [x, y] = [a, b].map(v => v.split('.').map(Number)); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false };
 
 // Links anywhere in what was typed. A few extra words are a wish about them; a long text with links in it is just text.
 function readInput(typed) {
@@ -83,4 +118,4 @@ function ticks(values) {
 }
 // "N P V" is spelled out for the voice; on screen it reads better joined.
 const onScreen = say => say.replace(/\b[A-Z](?: [A-Z]){1,}(?=s?\b)/g, m => m.replaceAll(' ', ''));
-if (typeof module !== 'undefined') module.exports = { cropRange, paragraphs, readingBeats, lessonWords, PACE, fill, parseAnswer, flatten, readInput, ticks, onScreen };
+if (typeof module !== 'undefined') module.exports = { partialLesson, sentences, spokenAt, chaptersOf, readingScenes, reviewNext, newer, cropRange, paragraphs, readingBeats, lessonWords, PACE, fill, parseAnswer, flatten, readInput, ticks, onScreen };

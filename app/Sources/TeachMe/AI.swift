@@ -4,9 +4,13 @@ import Foundation
 @MainActor
 final class AI {
     typealias Picture = (label: String, jpeg: Data)
-    private var running: Process?, request: Task<String, Error>?, signIn: Process?
+    private var running: [String: Process] = [:], requests: [String: Task<String, Error>] = [:], signIn: Process?   // by chat, so a question can be asked while a lesson is still being made
 
-    func cancel() { running?.terminate(); request?.cancel() }
+    /// Stops one chat, or everything.
+    func cancel(_ session: String) {
+        for (id, p) in running where session.isEmpty || id == session { p.terminate() }
+        for (id, t) in requests where session.isEmpty || id == session { t.cancel() }
+    }
 
     private static let places = ["/opt/homebrew/bin", "/usr/local/bin", NSHomeDirectory() + "/.local/bin", NSHomeDirectory() + "/.claude/local"]
     static func tool(_ id: String) -> String? {
@@ -15,8 +19,9 @@ final class AI {
         return found.first(where: FileManager.default.isExecutableFile)
     }
 
+    /// `live` gets Claude's words as they are written, or nil when it starts over.
     /// `ai` is { id, model, address }. `session` names the chat. With `resume`, the AI continues it and still knows the material.
-    func ask(_ ai: [String: Any], _ prompt: String, pictures: [Picture], session: String, resume: Bool, name: String, folder: URL) async throws -> [String: String] {
+    func ask(_ ai: [String: Any], _ prompt: String, pictures: [Picture], session: String, resume: Bool, name: String, folder: URL, live: @escaping (String?) -> Void) async throws -> [String: String] {
         let id = ai["id"] as? String ?? "claude", model = ai["model"] as? String ?? ""
         guard UUID(uuidString: session) != nil else { throw Failure("Bad chat id.") }
         guard model.wholeMatch(of: #/([A-Za-z0-9][A-Za-z0-9._:/\[\]\-]*)?/#) != nil else { throw Failure("“\(model)” isn't a valid model name. Check it in Settings.") }
@@ -24,17 +29,17 @@ final class AI {
         let awake = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Preparing a lesson")
         defer { ProcessInfo.processInfo.endActivity(awake) }
         switch id {
-        case "claude": return ["session": session, "text": try await claude(model, prompt, pictures, session, resume, name, folder)]
+        case "claude": return ["session": session, "text": try await claude(model, prompt, pictures, session, resume, name, folder, live)]
         case "chatgpt": return try await chatGPT(model, prompt, pictures, session, resume, folder)
         default:
             if resume { throw Failure("Local models don't keep chats.") }   // the page then sends everything again
             let task = Task { try await Local.chat(ai["address"] as? String ?? "", model, prompt, pictures) }
-            request = task; defer { request = nil }
+            requests[session] = task; defer { requests[session] = nil }
             return ["session": "", "text": try await task.value]
         }
     }
 
-    private func claude(_ model: String, _ prompt: String, _ pictures: [Picture], _ session: String, _ resume: Bool, _ name: String, _ folder: URL) async throws -> String {
+    private func claude(_ model: String, _ prompt: String, _ pictures: [Picture], _ session: String, _ resume: Bool, _ name: String, _ folder: URL, _ live: @escaping (String?) -> Void) async throws -> String {
         guard let tool = Self.tool("claude") else { throw Failure("Claude Code isn't installed on this Mac. Open Settings to get it.") }
         var content: [[String: Any]] = pictures.flatMap { p -> [[String: Any]] in
             [["type": "text", "text": p.label],
@@ -45,8 +50,8 @@ final class AI {
         // No tools, plugins or settings: Claude only reads the text and answers.
         let events = try await run(tool, ["-p", "--model", model.isEmpty ? "opus" : model, "--safe-mode", "--tools", "", "--strict-mcp-config",
                                           resume ? "--resume" : "--session-id", session, "--name", "Listen Brother: " + name.prefix(80),
-                                          "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-                                          "--system-prompt", "You output only the JSON you are asked for."], input, folder)
+                                          "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+                                          "--system-prompt", "You output only the JSON you are asked for."], input, folder, session, live)
         guard let result = events.last(where: { $0["type"] as? String == "result" }) else { throw Failure("Claude didn't answer. Check your internet connection and try again.") }
         let text = result["result"] as? String ?? ""
         if result["is_error"] as? Bool != true, !text.isEmpty { return text }
@@ -66,7 +71,7 @@ final class AI {
             let file = temp.appending(path: "\(n + 1).jpg"); try p.jpeg.write(to: file); args += ["--image", file.path]
         }
         let labels = pictures.isEmpty ? "" : "The attached pictures, in order:\n" + pictures.enumerated().map { "\($0 + 1). \($1.label)" }.joined(separator: "\n") + "\n\n"
-        let events = try await run(tool, args + ["--"] + (resume ? [session] : []) + ["-"], Data(("Output only the JSON you are asked for. Use no tools.\n\n" + labels + prompt).utf8), folder)
+        let events = try await run(tool, args + ["--"] + (resume ? [session] : []) + ["-"], Data(("Output only the JSON you are asked for. Use no tools.\n\n" + labels + prompt).utf8), folder, session)
         let answers = events.compactMap { $0["item"] as? [String: Any] }.filter { $0["type"] as? String == "agent_message" }
         if let text = answers.last?["text"] as? String, !text.isEmpty {
             return ["session": events.compactMap { $0["thread_id"] as? String }.first ?? session, "text": text]
@@ -80,24 +85,41 @@ final class AI {
         return Failure("\(name) couldn't answer. " + text)
     }
 
-    /// Runs a command and returns the JSON lines it prints.
-    private func run(_ tool: String, _ args: [String], _ input: Data, _ folder: URL) async throws -> [[String: Any]] {
+    /// Runs a command and returns the JSON lines it prints. Pieces of an answer go to `live` instead.
+    private func run(_ tool: String, _ args: [String], _ input: Data, _ folder: URL, _ session: String, _ live: @escaping (String?) -> Void = { _ in }) async throws -> [[String: Any]] {
         let p = Self.process(tool, args), stdin = Pipe(), stdout = Pipe()
         p.currentDirectoryURL = folder
         (p.standardInput, p.standardOutput, p.standardError) = (stdin, stdout, FileHandle.nullDevice)
-        running?.terminate()
+        running[session]?.terminate()
         try p.run()
-        running = p
+        running[session] = p
         var late = false
         let timeout = Task { try await Task.sleep(for: .seconds(1800), clock: .suspending); late = true; p.terminate() }
-        defer { if running === p { running = nil }; timeout.cancel() }
+        defer { if running[session] === p { running[session] = nil }; timeout.cancel() }
         Task.detached { try? stdin.fileHandleForWriting.write(contentsOf: input); try? stdin.fileHandleForWriting.close() }
-        let output = await Task.detached { stdout.fileHandleForReading.readDataToEndOfFile() }.value
+        let events = await Task.detached { () -> [[String: Any]] in
+            var rest = Data(), events: [[String: Any]] = [], words = "", sent = Date()
+            func send() { let part = words; words = ""; sent = Date(); if !part.isEmpty { DispatchQueue.main.async { live(part) } } }
+            while case let new = stdout.fileHandleForReading.availableData, !new.isEmpty {
+                rest += new
+                while let end = rest.firstIndex(of: UInt8(ascii: "\n")) {
+                    let line = rest[rest.startIndex..<end]; rest = Data(rest[(end + 1)...])
+                    guard let o = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }
+                    guard o["type"] as? String == "stream_event", let e = o["event"] as? [String: Any] else { events.append(o); continue }
+                    if e["type"] as? String == "message_start" { words = ""; DispatchQueue.main.async { live(nil) } }
+                    if let text = (e["delta"] as? [String: Any])?["text"] as? String { words += text }
+                    if Date().timeIntervalSince(sent) > 0.5 { send() }
+                }
+            }
+            send()
+            if let o = try? JSONSerialization.jsonObject(with: rest) as? [String: Any] { events.append(o) }
+            return events
+        }.value
         p.waitUntilExit()
         if p.terminationReason == .uncaughtSignal || p.terminationStatus == 143 {
             throw Failure(late ? "That took too long, so I stopped waiting. Try again, or choose less time." : "Stopped.")
         }
-        return output.split(separator: UInt8(ascii: "\n")).compactMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        return events
     }
 
     nonisolated private static func process(_ tool: String, _ args: [String]) -> Process {

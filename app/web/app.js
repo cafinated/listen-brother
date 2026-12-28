@@ -4,7 +4,7 @@ const call = (op, args = {}) => webkit.messageHandlers.app.postMessage({ op, ...
 const say = e => String(e?.message || e);
 
 // What the user chose in Settings; settings.js draws the screen.
-const S = Object.assign({ ai: 'claude', model: { claude: 'opus', chatgpt: '' }, voice: 'kokoro', speaker: { kokoro: 'af_bella' }, reader: 'defuddle', added: [] }, JSON.parse(localStorage.settings || '{}'));   // added: { kind: ai|voice|reader, where: claude|chatgpt|local, address, model, speaker, name }
+const S = Object.assign({ ai: 'claude', model: { claude: 'opus', chatgpt: '' }, voice: 'kokoro', speaker: { kokoro: 'af_bella' }, reader: 'defuddle', hindi: '', added: [] }, JSON.parse(localStorage.settings || '{}'));   // added: { kind: ai|voice|reader, where: claude|chatgpt|local, address, model, speaker, name }
 
 // ---- Look ----
 const setTheme = t => { root.dataset.theme = t; $('tD').textContent = t === 'dark' ? 'Light mode' : 'Dark mode' };
@@ -12,27 +12,37 @@ setTheme(localStorage.theme || 'dark');
 $('tD').onclick = () => { localStorage.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'; setTheme(localStorage.theme) };
 
 const APP = document.title;
+let mini = false;
+function setMini(on) { mini = on; document.body.classList.toggle('mini', on); $('miniB').textContent = on ? 'Full size' : 'Mini'; call('mini', { on }) }
 function screen(name) {
-  $('home').hidden = name !== 'home'; $('busy').hidden = name !== 'busy'; $('settings').hidden = name !== 'settings'; $('tG').hidden = name === 'settings';
+  for (const s of ['home', 'busy', 'settings', 'welcome', 'chapters', 'review']) $(s).hidden = name !== s;
+  $('tG').hidden = name === 'settings' || name === 'welcome'; if (mini && name !== 'player' && name !== 'busy') setMini(false);
   document.querySelector('main').hidden = document.querySelector('footer').hidden = name !== 'player';
-  for (const b of ['tL', 'tQ', 'tN', 'tS', 'tO']) $(b).hidden = name !== 'player';
-  $('tNew').hidden = name === 'home'; if (name === 'home') { $('title').textContent = APP; showTime() }
+  for (const b of ['tL', 'tQ', 'tN', 'tS', 'tO', 'tA']) $(b).hidden = name !== 'player';
+  $('tNew').hidden = name === 'home' || name === 'welcome'; if (name === 'home') { $('title').textContent = APP; showTime() }
 }
 
 // ---- Start screen ----
 const TIMES = [3, 5, 10, 15, 20, 0];   // minutes; 0 is "Take your time"
 const minutesText = m => m <= 1 ? 'a minute' : m + ' minutes';
-// Measured: Claude needs about 33 seconds for each minute of teaching and 10 for a summary; ChatGPT about half.
+// Measured: Claude needs about 33 seconds for each minute of teaching and 10 for a summary; ChatGPT about half. Claude can be heard while it writes.
 const prepTime = (minutes, kind) => minutesText(Math.max(1, Math.round(minutes * (kind === 'teach' ? 33 : 10) * (S.ai === 'chatgpt' ? .5 : 1) / 60)));
+const startsIn = (minutes, kind) => S.ai === 'claude' ? 'You can start listening in about a minute.' : `Ready in about ${prepTime(minutes, kind)}.`;
 const timeStops = TIMES.map((m, i) => { const b = el('button', m ? m + ' min' : 'Take your time', $('stops')); b.type = 'button'; b.tabIndex = -1; b.onclick = () => { $('time0').value = i; $('time0').oninput() }; return b });
 function showTime() {
   const i = +$('time0').value, m = TIMES[i]; timeStops.forEach((b, k) => b.className = k === i ? 'on' : ''); $('time0').setAttribute('aria-valuetext', m ? m + ' minutes' : 'Take your time');
-  $('timeHint').textContent = m ? `About ${m} minutes to listen, less if there isn't much to cover. Ready in about ${prepTime(m, mode)}.` : `No rush: everything important, with more examples. Up to 30 minutes, ready in up to ${prepTime(30, mode)}.`;
+  $('timeHint').textContent = m ? `About ${m} minutes to listen, less if there isn't much to cover. ${startsIn(m, mode)}` : `No rush: everything important, with more examples. Up to 30 minutes. ${startsIn(30, mode)}`;
 }
 $('time0').value = localStorage.time || 2;
 $('time0').oninput = () => { localStorage.time = $('time0').value; showTime() };
 const NAMES = { teach: 'Teaching', summarize: 'Summarize', reading: 'Reading' };
 let mode, files = [], defaults = {}, job = 0, project = null;   // project: { meta: { id, name, docs: [doc info] } }
+// Who it is for, in which language, and told by whom. These go to the AI as they are.
+const LEVELS = { new: 'A curious adult with no background in the topic.', some: 'Someone who already knows the basics. Skip the simplest parts and go further into how and why.', exam: 'A student revising for an exam. Stress definitions, the points most likely to be asked and the common mistakes.' };
+const LANGS = { en: '', hinglish: 'Language: Hinglish, the way friends in Indian cities really talk, Hindi sentences with the common English words left in English. In beats write the Hindi words in Devanagari and the English words in English letters, because a Hindi voice reads them. In titles, pictures, quiz and notes write Hinglish in English letters.', hindi: 'Language: simple everyday Hindi in Devanagari for everything the listener hears or sees, so beats, titles, labels, quiz and notes. Only JSON keys and the values of "kind" and "icon" stay in English. A sentence may end with a danda.' };
+const TWO = 'Tell it as a conversation between two people. A knows this well. B is a curious friend who reacts, asks what the listener would ask and sometimes guesses wrong. Start every beat with "A: " or "B: " and change speaker often. This is the only place a colon is allowed.';
+for (const k of ['level', 'lang', 'two']) { $(k).value = localStorage[k] || $(k).options[0].value; $(k).onchange = () => localStorage[k] = $(k).value }
+const options = () => ({ time: TIMES[$('time0').value], level: $('level').value, lang: $('lang').value, two: $('two').value === 'two', extra: $('extra').value.trim() });
 const promptKey = () => 'prompt-' + mode;
 function setMode(m) {
   mode = m; for (const k in NAMES) $('m-' + k).ariaPressed = k === m;
@@ -45,7 +55,7 @@ const ready = call('prompts').then(([teach, summarize, ask]) => { defaults = { t
 $('prompt').onchange = () => { if ($('prompt').value === defaults[mode]) localStorage.removeItem(promptKey()); else localStorage[promptKey()] = $('prompt').value };
 $('reset').onclick = () => { localStorage.removeItem(promptKey()); $('prompt').value = defaults[mode] };
 
-const setFiles = f => { files = [...f]; $('file').textContent = files.length ? files.map(x => x.name).join(', ') : 'PDF, photo, Word or text'; $('homeErr').textContent = '' };
+const setFiles = f => { files = [...f]; $('file').textContent = files.length ? files.map(x => x.name).join(', ') : 'PDF, photo, Word, PowerPoint, EPUB or text'; $('homeErr').textContent = '' };
 setFiles([]);
 $('pick').onclick = () => $('picker').click();
 $('picker').onchange = () => { setFiles($('picker').files); $('picker').value = '' };
@@ -60,18 +70,19 @@ function busy(title, text) {
   clearInterval(clock); screen('busy'); $('manual').hidden = true; $('busyS').className = ''; $('busyT').textContent = title;
   const t0 = Date.now(), tick = () => $('busyS').textContent = text + ' ' + Math.round((Date.now() - t0) / 1000) + 's'; tick(); clock = setInterval(tick, 1000);
 }
-function goHome(error = '') { job++; clearInterval(clock); keepPlace(); stopAudio(); call('cancel'); screen('home'); $('homeErr').textContent = error; showLibrary() }
+function goHome(error = '') { job++; asking++; queueOn = waiting = false; starting = null; clearInterval(clock); keepPlace(); stopAudio(); call('cancel'); screen('home'); $('homeErr').textContent = error; showLibrary() }
 $('tNew').onclick = $('stop').onclick = () => goHome();
 
 // ---- Library: material, lessons and projects are files in the app's own folder ----
 const store = (kind, x) => call('save', { kind, id: x.meta.id, json: JSON.stringify(x) });
 const load = async (kind, id) => JSON.parse(await call('load', { kind, id }));
 const newId = () => crypto.randomUUID();
+const loadDocs = async ids => (await Promise.all(ids.map(id => load('docs', id)))).map(d => ({ ...d.meta, text: d.text }));
 const saved = d => ({ id: d.id, title: d.title, pages: d.pages, words: d.words });
 
 function entry(parent, title, hint, open, remove, on) {
   const r = el('div', null, parent), b = el('button', null, r); r.className = 'item' + (on ? ' on' : ''); el('b', title, b); if (hint) { const s = el('span', hint, b); s.className = 'hint' } b.onclick = open;
-  const x = el('button', '✕', r); x.className = 'x'; x.title = 'Move to the Bin'; x.setAttribute('aria-label', 'Move ' + title + ' to the Bin'); x.onclick = remove; return r;
+  const x = el('button', '✕', r); x.className = 'x'; x.title = 'Move to the Bin'; x.setAttribute('aria-label', 'Move ' + title + ' to the Bin'); x.onclick = remove; return x;
 }
 async function showLibrary() {
   const [projects, lessons] = await Promise.all([call('list', { kind: 'projects' }), call('list', { kind: 'lessons' })]);
@@ -80,9 +91,9 @@ async function showLibrary() {
   if (!projects.length) el('p', 'Keep files for one subject together.', P).className = 'hint';
   const shown = lessons.filter(l => !mine || l.project === mine).sort((a, b) => b.opened - a.opened);
   $('histT').textContent = project ? 'History of this project' : 'History';
-  shown.forEach(l => entry(H, l.title, [NAMES[l.mode], l.done >= .99 ? 'finished' : Math.round(l.done * 100) + '%', new Date(l.opened).toLocaleDateString('en', { day: 'numeric', month: 'short' })].join(' · '), () => resume(l.id), () => remove('lessons', l)));
+  shown.forEach(l => { const x = entry(H, l.title, [NAMES[l.mode], l.making ? 'not finished yet' : l.done >= .99 ? 'finished' : Math.round(l.done * 100) + '%', new Date(l.opened).toLocaleDateString('en', { day: 'numeric', month: 'short' })].join(' · '), () => { ++job; resume(l.id) }, () => remove('lessons', l)); const p = el('button', '+'); p.className = 'x'; p.title = 'Add to the playlist'; p.setAttribute('aria-label', 'Add ' + l.title + ' to the playlist'); p.onclick = () => { queue.push({ id: newId(), title: l.title, mode: l.mode, lesson: l.id }); keepQueue() }; x.before(p) });
   if (!shown.length) el('p', 'Everything you make is saved here.', H).className = 'hint';
-  $('homeT').textContent = project ? project.meta.name : 'What would you like to learn?';
+  $('homeT').textContent = project ? project.meta.name : 'What would you like to learn?'; showQueue(); showAgain();
   $('input').placeholder = project ? 'Add a link or text to this project, or drop files here' : 'Paste a link or any text, or drop files here';
   $('addD').hidden = !project; $('docs').hidden = !project?.meta.docs.length; $('docs').replaceChildren();
   project?.meta.docs.forEach(d => {
@@ -93,12 +104,13 @@ async function showLibrary() {
   });
 }
 async function remove(kind, meta) {
+  if (kind === 'lessons') { queue = queue.filter(q => q.lesson !== meta.id); keepQueue(); missed = missed.filter(q => q.lesson !== meta.id); keepMissed() }
   await call('delete', { kind, id: meta.id }); if (project?.meta.id === meta.id) project = null;
   await tidy(meta.docs.map(d => d.id || d)); showLibrary();
 }
 // Material goes to the Bin once nothing uses it any more.
 async function tidy(ids) {
-  const used = new Set((await Promise.all(['projects', 'lessons'].map(kind => call('list', { kind })))).flat().flatMap(m => m.docs.map(d => d.id || d)));
+  const used = new Set((await Promise.all(['projects', 'lessons'].map(kind => call('list', { kind })))).flat().flatMap(m => m.docs.map(d => d.id || d)).concat(queue.flatMap(q => q.docs || [])));
   for (const id of ids) if (!used.has(id)) await call('delete', { kind: 'docs', id });
 }
 function naming(on) { $('pform').hidden = !on; $('form').hidden = on; if (on) { $('homeT').textContent = 'New project'; $('pname').value = ''; $('pname').focus() } }
@@ -120,68 +132,139 @@ $('addD').onclick = async () => {
   const mine = ++job; $('homeErr').textContent = 'Adding…'; $('addD').disabled = true;
   try { await takeInput(() => mine === job); $('homeErr').textContent = ''; showLibrary() } catch (e) { if (mine === job) $('homeErr').textContent = say(e) } finally { $('addD').disabled = false }
 };
-$('start').onclick = async () => {
-  const typed = $('input').value.trim(), mine = ++job, kept = project ? project.meta.docs.filter(d => !project.off?.has(d.id)) : [];
-  if (!files.length && !typed && !kept.length) { $('homeErr').textContent = 'Add a link, some text or a file first.'; return }
+/// Everything the user wants to use now, and what to do with it.
+async function gather(use) {
+  const mine = ++job, kept = project ? project.meta.docs.filter(d => !project.off?.has(d.id)) : [];
+  if (!files.length && !$('input').value.trim() && !kept.length) { $('homeErr').textContent = 'Add a link, some text or a file first.'; return }
   busy('Opening it…', 'Getting the text.');
   try {
-    const { found, wish } = await takeInput(() => mine === job);
-    const old = await Promise.all(kept.map(d => load('docs', d.id)));
+    const { found, wish } = await takeInput(() => mine === job), old = await loadDocs(kept.map(d => d.id));
     if (mine !== job) return;
-    make(mode, [...old.map(d => ({ ...d.meta, text: d.text })), ...found], wish);
+    const material = await pickChapters([...old, ...found]); if (mine === job) await use(material, wish);
   } catch (e) { if (mine === job) goHome(say(e)) }
-};
+}
+$('start').onclick = () => gather((material, wish) => make(mode, material, wish));
+$('later').onclick = () => gather((material, wish) => { queue.push({ id: newId(), title: titleOf(material), mode, docs: material.map(d => d.id), wish, o: options(), project: project?.meta.id }); goHome(); keepQueue() });
+const titleOf = material => material[0].title + (material.length > 1 ? ' and more' : '');
+
+/// Books are too long for one lesson, so the user picks chapters. Reading keeps the whole book.
+async function pickChapters(material) {
+  if (mode === 'reading' || !material.some(d => d.chapters)) return material;
+  clearInterval(clock); screen('chapters'); const L = $('chapterList'); L.replaceChildren(); const picks = new Map();
+  for (const d of material.filter(d => d.chapters)) {
+    el('h3', d.title, L); const box = el('div', null, L), list = chaptersOf(d); box.className = 'opts'; picks.set(d, list);
+    for (const c of list) { const l = el('label', null, box); c.box = el('input', null, l); c.box.type = 'checkbox'; el('span', c.title, l); el('span', wordCount(c.text).toLocaleString('en') + ' words', l).className = 'hint' }
+  }
+  const count = () => { const n = [...picks.values()].flat().filter(c => c.box.checked); $('chapterGo').disabled = !n.length; $('chapterS').textContent = n.length ? n.reduce((a, c) => a + wordCount(c.text), 0).toLocaleString('en') + ' words chosen' : 'Choose at least one chapter.' }; L.onchange = count; count();
+  await new Promise(ok => $('chapterGo').onclick = ok); busy('Opening it…', 'Getting the chapters.');
+  const out = [];
+  for (const d of material) {
+    const list = picks.get(d), some = list?.filter(c => c.box.checked); if (!list || some.length === list.length) { out.push(d); continue }
+    if (some.length) out.push(await call('open', { text: some.map(c => c.text).join('\n\n'), title: d.title + ': ' + some[0].title + (some.length > 1 ? ' and ' + (some.length - 1) + ' more' : '') }));
+  }
+  await tidy(material.filter(d => !out.includes(d)).map(d => d.id)); return out;
+}
+
+// ---- Playlist: saved lessons, or material that is made into one when its turn comes ----
+let queue = JSON.parse(localStorage.queue || '[]'), queueOn = false, starting = null;   // starting: leaves the list only once it plays, so a failure doesn't lose it
+const keepQueue = () => { localStorage.queue = JSON.stringify(queue); showQueue() };
+function showQueue() {
+  const Q = $('queue'); Q.replaceChildren(); $('playQ').hidden = !queue.length;
+  queue.forEach(q => entry(Q, q.title, NAMES[q.mode] + (q.lesson ? '' : q.mode === 'reading' ? '' : ' · made when its turn comes'), () => playQueued(q), () => { queue = queue.filter(x => x !== q); keepQueue(); tidy(q.docs || []) }).title = 'Remove from the playlist');
+  if (!queue.length) el('p', 'Line things up and they play one after another.', Q).className = 'hint';
+}
+async function playQueued(q) {
+  const mine = ++job; queueOn = true; starting = q;
+  if (q.lesson) return resume(q.lesson);
+  try { const material = await loadDocs(q.docs); project = q.project ? await load('projects', q.project).catch(() => null) : null; if (mine === job) make(q.mode, material, q.wish, q.o) } catch (e) { goHome(say(e)) }
+}
+$('playQ').onclick = () => playQueued(queue[0]);
 
 // ---- Making a lesson, summary or reading ----
-// lesson: { meta: { id, title, mode, docs: [ids], project, projectName, session, opened, done }, made, asks, idx, pos }
+// lesson: { meta: { id, title, mode, docs: [ids], project, projectName, session, ai, lang, two, making, opened, done }, request (only while making), made, asks, idx, pos }
 let docs = [], lesson = null, request = '', wanted = null;
 const isPicture = d => d.pages === 1 && d.words < 5;
-async function make(kind, material, wish = '') {
-  docs = material; wanted = { kind, material, wish }; const mine = ++job;
+async function make(kind, material, wish = '', o = options()) {
+  docs = material; wanted = { kind, material, wish, o }; const mine = ++job;
   const text = docs.map(d => d.text).join('\n\n'), words = wordCount(text);
-  const fresh = made => ({ meta: { id: newId(), title: made?.title || docs[0].title + (docs.length > 1 ? ' and more' : ''), mode: kind, docs: docs.map(d => d.id), project: project?.meta.id || '', projectName: project?.meta.name || '', session: '', opened: Date.now(), done: 0 }, made, asks: [], idx: 0, pos: 0 });
-  if (kind === 'reading') { if (!readingBeats(text).length) return goHome('There are no words to read here. Teaching can explain a picture.'); return play(fresh()) }
+  const fresh = made => ({ meta: { id: newId(), title: made?.title || titleOf(docs), mode: kind, docs: docs.map(d => d.id), project: project?.meta.id || '', projectName: project?.meta.name || '', session: '', lang: o.lang, two: o.two, opened: Date.now(), done: 0 }, made, asks: [], idx: 0, pos: 0 });
+  if (kind === 'reading') { if (!readingScenes(docs).length) return goHome('There are no words to read here. Teaching can explain a picture.'); return play(fresh()) }
   if (text.length > MAX_CHARS) return goHome('This is too much for one lesson (about ' + Math.round(words / 1000) + ' thousand words). Pick fewer files or one chapter, or use Reading.');
   if (words < 8 && !docs.some(d => d.pages)) return goHome('That is too short to work with. Paste a link, more text or a file.');
   await ready;
-  const target = lessonWords(words, TIMES[$('time0').value], kind), minutes = Math.round(target / PACE), template = localStorage['prompt-' + kind] || defaults[kind];
-  let extra = [$('extra').value.trim(), wish, TIMES[$('time0').value] ? '' : 'The listener is in no hurry. Cover every important idea at an easy pace, with more examples.'].filter(Boolean).join('\n- ') || 'None';
+  const target = lessonWords(words, o.time, kind), minutes = Math.round(target / PACE), template = localStorage['prompt-' + kind] || defaults[kind];
+  let extra = [o.extra, wish, o.time ? '' : 'The listener is in no hurry. Cover every important idea at an easy pace, with more examples.', LANGS[o.lang], o.two && TWO].filter(Boolean).join('\n- ') || 'None';
   const all = docs.flatMap((d, n) => [...Array(d.pages).keys()].map(i => ({ doc: d.id, i, label: `Document ${n + 1}, page ${i + 1}:` }))), pages = all.slice(0, MAX_PICTURES);
   if (all.length > pages.length) extra += `\n- Only the first ${MAX_PICTURES} pages are attached as pictures. The text covers everything.`;
   const source = docs.map((d, n) => `<document number="${n + 1}" title="${d.title.replace(/["<>]/g, '')}">\n${d.text || '(Only a picture. Look at the attached page.)'}\n</document>`).join('\n');
-  request = fill(template, { MINUTES: String(minutes), WORDS: String(target), LISTENER: 'A curious adult with no background in the topic.', EXTRA: extra, SOURCE: source, ICONS: Object.keys(ICONS).join(' ') });
+  request = fill(template, { MINUTES: String(minutes), WORDS: String(target), LISTENER: LEVELS[o.level], EXTRA: extra, SOURCE: source, ICONS: Object.keys(ICONS).join(' ') });
   if (!template.includes('{{SOURCE}}')) request += '\n\n<source>\n' + source + '\n</source>';
-  busy(aiName() + (kind === 'teach' ? ' is preparing your lesson' : ' is summarizing'), `About ${minutesText(minutes)} to listen. Usually ready in about ${prepTime(minutes, kind)}.`);
-  try {
-    for (let tries = 0; ; tries++) {
-      const { text: answer, session } = await call('ask', { ai: aiChoice(), session: newId(), prompt: request, pages, name: docs[0].title, project: project?.meta.name || '' });
-      if (mine !== job) return;
-      try { return startLesson(answer, session) } catch (e) {
-        if (e.refused) return goHome(aiName() + ' could not use this: ' + say(e));
-        if (tries) throw new Error("The answer from " + aiName() + " wasn't a usable lesson." + (localStorage['prompt-' + kind] ? ' Your edited prompt may be the cause; try restoring the original.' : ''));
-      }
-    }
-  } catch (e) {
-    if (mine !== job) return;
-    clearInterval(clock); $('busyT').textContent = "That didn't work"; $('busyS').className = 'err'; $('busyS').textContent = say(e); $('manual').hidden = false;
-  }
-  function startLesson(answer, session) { const made = parseAnswer(answer); flatten(made.scenes); const l = fresh(made); l.meta.session = session; l.meta.ai = S.ai; play(l) }
-  make.useAnswer = answer => startLesson(answer, '');
+  busy(aiName() + (kind === 'teach' ? ' is preparing your lesson' : ' is summarizing'), `About ${minutesText(minutes)} to listen. ${startsIn(minutes, kind)}`);
+  make.useAnswer = answer => { const made = parseAnswer(answer); flatten(made.scenes); job++; play(fresh(made)) };
+  if (mine === job) return write({ prompt: request, pages, kind, name: docs[0].title }, fresh);
 }
-$('retry').onclick = () => make(wanted.kind, wanted.material, wanted.wish);
+
+// Sends the request and plays the answer while it is still being written. If the connection drops, asks for only what is missing.
+const pause = ms => new Promise(r => setTimeout(r, ms));
+const dropped = e => /internet|connection|network|offline|ENOTFOUND|overloaded/i.test(say(e));
+const rest = scenes => '\n\n<already_heard>' + JSON.stringify(scenes, (k, x) => k === 'svg' ? undefined : x) + '</already_heard>\nYour answer was cut off after these ' + scenes.length + ' scenes, and the listener has heard them. Return the same JSON with only the scenes that come after them, plus the quiz and notes if they were asked for. The length above is for the whole lesson. Scene numbers in "figures" still count from the first scene.';
+let streaming = null;
+function streamed(id, text) { if (streaming?.id === id) streaming.add(text) }
+function status(text, again) { $('live').replaceChildren(); if (text) el('span', text + ' ', $('live')); if (again) el('button', 'Try again', $('live')).onclick = again }
+async function write(req, fresh, l = null) {
+  const mine = job; let bad = 0, drops = 0; if (l) status('Making the rest of it…');
+  for (;;) {
+    const id = newId(), base = l ? l.made.scenes.length : 0; let raw = '', restarted = false;
+    const take = made => {
+      if (l) return extend(l, made.scenes.slice(l.made.scenes.length - base));
+      if (!beatsOf(made.scenes).length) return;
+      l = fresh({ title: made.title, scenes: made.scenes }); l.request = req; l.meta.making = true; l.meta.ai = S.ai; play(l); status('You can listen now. The rest is still being made.');
+    };
+    streaming = { id, add(text) {
+      if (mine !== job || restarted) return;
+      if (text != null) { raw += text; return take(partialLesson(raw)) }
+      if (l && l.made.scenes.length > base) { restarted = true; call('cancel', { session: id }) } else raw = '';   // a second try would tell it differently, so ask for the rest instead
+    } };
+    try {
+      const { text, session } = await call('ask', { ai: aiChoice(), session: id, prompt: req.prompt + (base ? rest(l.made.scenes) : ''), pages: req.pages, name: req.name, project: project?.meta.name || '' });
+      if (mine !== job) return;
+      const made = parseAnswer(text); if (!l) flatten(made.scenes); take(made);
+      Object.assign(l.made, { quiz: made.quiz, notes: made.notes }); Object.assign(l.meta, { title: made.title || l.meta.title, session, ai: S.ai }); delete l.meta.making; delete l.request;
+      if (lesson === l) { $('title').textContent = l.meta.title; $('tQ').hidden = !l.made.quiz?.length; $('tA').disabled = false; quiz(); notes(); status(''); update(); if (waiting) { waiting = false; finished() } } return store('lessons', l);
+    } catch (e) {
+      if (mine !== job) return;
+      if (e.refused && !l) return goHome(aiName() + ' could not use this: ' + say(e));
+      if ((restarted || dropped(e)) && drops++ < 5) {
+        const text = 'The connection dropped. I carry on by myself when it is back.'; if (l) status(text); else busy(aiName() + ' is waiting', text);
+        await pause(3000 * drops); while (mine === job && !navigator.onLine) await pause(2000); if (mine !== job) return; if (l) status('Making the rest of it…'); continue;
+      }
+      const unusable = !/^(Claude|ChatGPT|That took|I couldn|The model|“)/.test(say(e)); if (unusable && !bad++) continue;
+      const text = unusable ? 'The answer from ' + aiName() + " wasn't a usable lesson." + (localStorage['prompt-' + req.kind] ? ' Your edited prompt may be the cause; try restoring the original.' : '') : say(e);
+      if (l) { if (waiting) { waiting = playing = false; update() } return status('The rest could not be made. ' + text, () => write(req, null, l)) }
+      clearInterval(clock); $('busyT').textContent = "That didn't work"; $('busyS').className = 'err'; $('busyS').textContent = text; $('manual').hidden = false; return;
+    }
+  }
+}
+/// Adds scenes to the lesson that is playing.
+function extend(l, added) {
+  if (!added.length) return; const from = l.made.scenes.length; l.made.scenes.push(...added); if (lesson !== l || !main) return;
+  beatsOf(added, l.meta.two).forEach(b => { b.scene += from; main.beats.push(b); main.length.push(guess(b)) });
+  if (track !== main) return; outline(); draw(); update(); if (waiting && main.idx + 1 < main.beats.length) { waiting = false; go(main.idx + 1) }
+}
+$('retry').onclick = () => make(wanted.kind, wanted.material, wanted.wish, wanted.o);
 $('copy').onclick = async () => { await call('copy', { text: request }); $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy the request', 1500) };
 $('useAnswer').onclick = () => { try { make.useAnswer($('answer').value); $('answer').value = '' } catch (e) { $('busyS').textContent = e.refused ? say(e) : "I couldn't read that answer. Copy all of it, from the first { to the last }." } };
 
 async function resume(id) {
   try {
-    const l = await load('lessons', id); docs = (await Promise.all(l.meta.docs.map(d => load('docs', d)))).map(d => ({ ...d.meta, text: d.text }));
-    l.meta.opened = Date.now(); if (l.meta.done >= .99) l.idx = l.pos = 0; play(l);
+    const l = await load('lessons', id); docs = await loadDocs(l.meta.docs);
+    l.meta.opened = Date.now(); if (l.meta.done >= .99) l.idx = l.pos = 0; play(l); if (l.request) write(l.request, null, l);   // it was left before it was finished
   } catch (e) { $('homeErr').textContent = say(e) }
 }
 let lastSave = Promise.resolve();
 function keepPlace() {
   if (!lesson || !main) return; const all = startOf(main, main.length.length);
-  Object.assign(lesson, { idx: main.idx, pos: main.pos }); lesson.meta.done = Math.max(0, Math.min(1, (startOf(main, main.idx) + main.pos + 1) / all));
+  Object.assign(lesson, { idx: main.idx, pos: main.pos }); lesson.meta.done = Math.max(0, Math.min(lesson.meta.making ? .98 : 1, (startOf(main, main.idx) + main.pos + 1) / all));
   lastSave = store('lessons', lesson).catch(e => $('askS').textContent = 'Could not save your place: ' + say(e));
 }
 
@@ -205,12 +288,14 @@ $('tO').onclick = () => setBeside(beside === 'orig' ? '' : 'orig'); $('tS').oncl
 
 // ---- Player: each beat is its own clip, made just ahead of when it is needed ----
 // track: { scenes, staged (has pictures), beats, length, clips, idx, pos }
-let main = null, track = null, playing = false, move = 0, drawn;
+let main = null, track = null, playing = false, move = 0, drawn, waiting = false;   // waiting: played everything made so far
 const guess = b => b.say.length / 14 + .3, GAP = .3;
-const makeTrack = (scenes, staged, beats = flatten(scenes)) => ({ scenes, staged, beats, clips: [], length: beats.map(guess), idx: 0, pos: 0 });
+const HINDI = /[\u0900-\u097f]/;
+const makeTrack = (scenes, staged, two, beats = flatten(scenes, two)) => ({ scenes, staged, beats, hindi: beats.filter(b => HINDI.test(b.say)).length > beats.length / 2, clips: [], length: beats.map(guess), idx: 0, pos: 0 });
+const voiceOf = (t, b) => { const v = t.hindi || HINDI.test(b.say) ? hindiVoice() : voiceChoice(); return b.who === 'B' ? secondVoice(v) : v };
 const startOf = (t, i) => t.length.slice(0, i).reduce((a, b) => a + b, 0);
 function clip(t, i) {
-  return t.clips[i] ||= call('say', { text: t.beats[i].say, voice: voiceChoice() }).then(b64 => {
+  return t.clips[i] ||= call('say', { text: t.beats[i].say, voice: voiceOf(t, t.beats[i]) }).then(b64 => {
     const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
     t.length[i] = (bytes.length - 44) / new DataView(bytes.buffer).getUint32(28, true) + GAP;   // from the WAV header
     return URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
@@ -235,52 +320,91 @@ async function go(i, pos = 0) {
 }
 au.onended = () => { const mine = move; setTimeout(() => {
   if (mine !== move || !playing) return; if (track.idx + 1 < track.beats.length) return go(track.idx + 1);
-  playing = false; update(); if (track !== main) $('askS').textContent = 'Did that help? Ask again, or go back to the lesson.'; else { keepPlace(); if (lesson.made?.quiz?.length) tab('quiz') }
+  if (track === main && lesson.meta.making) { waiting = true; return update() } finished();
 }, GAP * 1000 / au.playbackRate) };
-au.ontimeupdate = () => { if (track && !au.seeking) { track.pos = au.currentTime; update() } };
+function finished() {
+  playing = false; update(); if (track !== main) return $('askS').textContent = 'Did that help? Ask again, or go back to the lesson.';
+  keepPlace(); if (queueOn && queue.length) return lastSave.then(() => { stopAudio(); playQueued(queue[0]) });
+  if (lesson.made?.quiz?.length) tab('quiz');
+}
+au.ontimeupdate = () => { if (track && !au.seeking) { track.pos = au.currentTime; update(); light() } };
 const clockText = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 function update() {
   if (!track) return; const now = startOf(track, track.idx) + track.pos, all = startOf(track, track.length.length);
-  $('seek').max = all; $('seek').value = now; $('time').textContent = clockText(now) + ' / ' + clockText(all); $('play').textContent = playing ? 'Pause' : 'Play';
+  $('seek').max = all; $('seek').value = now; $('time').textContent = waiting ? 'The next part is coming…' : clockText(now) + ' / ' + clockText(all) + (track === main && lesson.meta.making ? '+' : ''); $('play').textContent = playing ? 'Pause' : 'Play';
+  if (navigator.mediaSession) navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
 }
 function seekTo(s) { let i = 0; s = Math.max(0, s); while (i < track.beats.length - 1 && s >= track.length[i]) s -= track.length[i++]; if (i === track.idx && au.readyState && au.src) { au.currentTime = track.pos = Math.min(s, au.duration || s); update() } else go(i, s) }
-function toggle() { if (playing) { playing = false; au.pause(); update(); if (track === main) keepPlace() } else { tab('lesson'); playing = true; const last = track.idx === track.beats.length - 1 && au.ended; last ? go(0) : go(track.idx, track.pos) } }
-function stopAudio() { move++; playing = false; au.pause(); track = main = null }
-const goScene = n => { const i = track.beats.findIndex(b => b.scene >= n); tab('lesson'); go(i < 0 ? track.beats.length - 1 : i) };
+function toggle() { if (playing) { playing = waiting = false; au.pause(); update(); if (track === main) keepPlace() } else { tab('lesson'); playing = true; const last = track.idx === track.beats.length - 1 && au.ended; last && track === main && lesson.meta.making ? (waiting = true, update()) : last ? go(0) : go(track.idx, track.pos) } }
+function stopAudio() { move++; playing = waiting = false; $('live').replaceChildren(); call('stopListening'); au.pause(); track = main = null }
+const goScene = n => { waiting = false; const i = track.beats.findIndex(b => b.scene >= n); tab('lesson'); go(i < 0 ? track.beats.length - 1 : i) };
 $('play').onclick = toggle; $('seek').oninput = e => seekTo(+e.target.value);
 $('prev').onclick = () => { const b = track.beats[track.idx]; goScene(b.n > 0 || track.pos > 3 ? b.scene : Math.max(0, b.scene - 1)) }; $('next').onclick = () => goScene(track.beats[track.idx].scene + 1);
-$('rate').onchange = () => au.defaultPlaybackRate = au.playbackRate = +$('rate').value;
-document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => seekTo(startOf(track, track.idx) + track.pos + +b.dataset.s));
-addEventListener('keydown', e => { if (e.code === 'Space' && track && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)) { e.preventDefault(); toggle() } });
+$('rate').value = localStorage.rate || 1; $('rate').onchange = () => au.defaultPlaybackRate = au.playbackRate = +(localStorage.rate = $('rate').value);
+const skip = s => seekTo(startOf(track, track.idx) + track.pos + s);
+document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => skip(+b.dataset.s));
+addEventListener('keydown', e => {
+  const act = { Space: toggle, ArrowLeft: () => skip(-10), ArrowRight: () => skip(10) }[e.code];
+  if (act && track && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)) { e.preventDefault(); act() }
+});
+// The play, pause and skip buttons on headphones and the keyboard, even from another app.
+for (const [key, act] of Object.entries({ play: () => playing || toggle(), pause: () => playing && toggle(), previoustrack: () => $('prev').hidden ? skip(-20) : $('prev').click(), nexttrack: () => $('next').hidden ? skip(20) : $('next').click(), seekbackward: () => skip(-10), seekforward: () => skip(10) })) navigator.mediaSession?.setActionHandler(key, () => { if (track) act() });
+$('miniB').onclick = () => setMini(!mini);
+
+let saving = false;
+$('tA').onclick = async () => {
+  if (saving) return call('stopAudio'); saving = true; const t = main, l = lesson;
+  window.recording = part => $('tA').textContent = 'Saving ' + Math.floor(part * 100) + '%. Stop';
+  try { if (await call('saveAudio', { name: l.meta.title, gap: GAP, parts: t.beats.map(b => ({ text: b.say, voice: voiceOf(t, b) })) })) status('Saved the audio file.') } catch (e) { status(say(e)) } finally { saving = false; $('tA').textContent = 'Save audio' }
+};
 
 function draw() {
-  const b = track.beats[track.idx], s = track.scenes[b.scene]; $('scene').textContent = onScreen(s.title || ''); $('cap').textContent = onScreen(b.say);
+  const b = track.beats[track.idx], s = track.scenes[b.scene]; $('scene').textContent = onScreen(s.title || ''); split($('cap'), b);
   if (track.staged && drawn !== s) { $('stage').replaceChildren(picture(s, docs)); drawn = s; $('stage').offsetWidth }
   $('stage').querySelectorAll('[data-at]').forEach(e => { e.classList.toggle('off', e.dataset.at > b.n); e.classList.toggle('now', +e.dataset.at === b.n) });
   [...$('segs').children].forEach((e, i) => { e.className = i < b.scene ? 'past' : ''; e.ariaCurrent = i === b.scene });
-  script.querySelector('.now')?.classList.remove('now'); script.querySelector(`[data-i="${track.idx}"]`)?.classList.add('now'); follow();
+  const old = script.querySelector('.now'), now = script.querySelector(`[data-i="${track.idx}"]`); if (old) { old.classList.remove('now'); old.textContent = old.textContent } if (now) { now.classList.add('now'); split(now, b) } light(); follow();
+}
+// Follow along: the sentence being spoken is lit, on screen and in the transcript.
+function split(p, b) { p.dataset.who = b.who || ''; p.replaceChildren(...sentences(onScreen(b.say)).map(s => { const e = document.createElement('span'); e.textContent = s; return e })) }
+function light() {
+  const n = spokenAt([...$('cap').children].map(e => e.textContent), track.pos / Math.max(.1, track.length[track.idx] - GAP));
+  for (const p of [$('cap'), script.querySelector('.now')]) [...p?.children || []].forEach((e, i, all) => e.classList.toggle('lit', i === n && all.length > 1));
 }
 function follow() { const p = script.querySelector('.now'), box = script.parentNode === $('aside') ? $('aside') : script; if (p) box.scrollTo({ top: p.offsetTop - box.clientHeight / 3 }) }
 function use(t) {
-  track = t; drawn = undefined; const many = t.scenes.length > 1;
+  track = t; drawn = undefined; waiting = false; outline(); setBeside(beside); go(t.idx, t.pos);
+}
+/// The bar of parts and the transcript.
+function outline() {
+  const t = track, many = t.scenes.length > 1;
   $('stage').hidden = $('cap').hidden = !t.staged; $('scene').hidden = !t.staged; $('segs').hidden = $('prev').hidden = $('next').hidden = !many;
   $('segs').replaceChildren(...(many ? t.scenes.map((s, i) => { const e = el('button'); e.title = s.title || ''; e.setAttribute('aria-label', 'Part ' + (i + 1) + ': ' + (s.title || '')); e.onclick = () => goScene(i); return e }) : []));
-  script.replaceChildren(); t.beats.forEach((b, i) => { if (many && t.beats[i - 1]?.scene !== b.scene) el('h3', t.scenes[b.scene].title, script); const p = el('p', b.say, script); p.dataset.i = i; p.onclick = () => go(i) });
-  setBeside(beside); go(t.idx, t.pos);
+  script.replaceChildren(); t.beats.forEach((b, i) => { if (many && t.beats[i - 1]?.scene !== b.scene) el('h3', t.scenes[b.scene].title, script); const p = el('p', b.say, script); p.dataset.i = i; p.dataset.who = b.who || ''; p.onclick = () => { waiting = false; go(i) } });
 }
 function play(l, start = true) {
-  clearInterval(clock); lesson = l; const m = l.made; screen('player'); $('title').textContent = l.meta.title; $('ask').hidden = true; $('askS').textContent = '';
-  $('tL').textContent = { teach: 'Lesson', summarize: 'Summary', reading: 'Reading' }[l.meta.mode]; $('tQ').hidden = !m?.quiz?.length; showOriginal();
-  main = m ? makeTrack(m.scenes, l.meta.mode === 'teach') : makeTrack([{ title: l.meta.title, beats: readingBeats(docs.map(d => d.text).join('\n\n')).map(b => b.say) }], false);
+  clearInterval(clock); lesson = l; const m = l.made; screen('player'); status(''); if (starting) { queue = queue.filter(q => q !== starting); starting = null; keepQueue() } $('title').textContent = l.meta.title; $('ask').hidden = true; $('askS').textContent = '';
+  $('tL').textContent = { teach: 'Lesson', summarize: 'Summary', reading: 'Reading' }[l.meta.mode]; $('tQ').hidden = !m?.quiz?.length; $('tA').disabled = !!l.meta.making; showOriginal();
+  if (navigator.mediaSession) navigator.mediaSession.metadata = new MediaMetadata({ title: l.meta.title, artist: APP });
+  main = m ? makeTrack(m.scenes, l.meta.mode === 'teach', l.meta.two) : makeTrack(readingScenes(docs), false);
   main.idx = Math.min(l.idx, main.beats.length - 1); main.pos = l.pos; quiz(); notes(); tab('lesson'); playing = start; use(main);
 }
 
 // ---- Ask the AI ----
-$('askB').onclick = () => { playing = false; au.pause(); update(); tab('lesson'); $('ask').hidden = false; $('askS').textContent = ''; $('q').value = ''; $('q').focus() };
+let asking = 0, chat = '';   // chat: the question under way
+let hush;
+function heard(text) { if ($('mic').ariaPressed !== 'true') return; $('q').value = text; clearTimeout(hush); hush = setTimeout(() => { listen(false); $('ask').querySelector('form').requestSubmit() }, 2000) }   // two quiet seconds end the question
+async function listen(on) {
+  clearTimeout(hush); $('mic').ariaPressed = String(on); $('mic').textContent = on ? 'Listening…' : 'Speak';
+  if (!on) return call('stopListening'); $('q').value = ''; $('askS').textContent = 'Say your question. I send it when you stop talking.';
+  try { await call('listen', { language: lesson.meta.lang && lesson.meta.lang !== 'en' ? 'hi-IN' : 'en-IN' }) } catch (e) { listen(false); $('askS').textContent = say(e) }
+}
+$('mic').onclick = () => listen($('mic').ariaPressed !== 'true');
+$('askB').onclick = () => { if (mini) setMini(false); playing = waiting = false; au.pause(); update(); tab('lesson'); $('ask').hidden = false; $('askS').textContent = ''; $('q').value = ''; $('q').focus() };
 $('ask').querySelector('form').onsubmit = async e => {
-  e.preventDefault(); const question = $('q').value.trim(); if (!question) return;
-  const mine = ++job, l = lesson, b = track.beats[track.idx], v = track.scenes[b.scene].visual, T = defaults.teach;
-  const about = context => fill(defaults.ask, { QUESTION: question, LAST_BEATS: track.beats.slice(Math.max(0, track.idx - 3), track.idx + 1).map(x => x.say).join(' '), CURRENT_VISUAL_ALT: v?.alt || 'Only the words', PREVIOUS_ANSWERS: l.asks.map(a => a.question + ' -> ' + flatten(a.scenes).map(x => x.say).join(' ')).join('\n') || 'None', CONTEXT: context });
+  e.preventDefault(); if ($('mic').ariaPressed === 'true') listen(false); const question = $('q').value.trim(); if (!question) return;
+  const mine = ++asking, l = lesson, b = track.beats[track.idx], v = track.scenes[b.scene].visual, T = defaults.teach;
+  const about = context => fill(defaults.ask, { QUESTION: question, LAST_BEATS: track.beats.slice(Math.max(0, track.idx - 3), track.idx + 1).map(x => x.say).join(' '), CURRENT_VISUAL_ALT: v?.alt || 'Only the words', PREVIOUS_ANSWERS: l.asks.map(a => a.question + ' -> ' + flatten(a.scenes).map(x => x.say).join(' ')).join('\n') || 'None', CONTEXT: (LANGS[l.meta.lang] ? '- ' + LANGS[l.meta.lang] + '\n' : '') + context });
   const rules = '\n<rules>\n' + fill(T.slice(T.indexOf('## Speech'), T.indexOf("## If you can't")), { ICONS: Object.keys(ICONS).join(' ') }) + '</rules>\n';
   const shown = v?.kind === 'page' && docs[(v.doc || 1) - 1] ? [{ doc: docs[(v.doc || 1) - 1].id, i: v.page - 1, label: 'The page on screen:' }] : docs.filter(isPicture).map(d => ({ doc: d.id, i: 0, label: d.title }));
   const send = (session, resume) => call('ask', { ai: aiChoice(), session, resume, name: l.meta.title, project: l.meta.projectName, pages: resume ? [] : shown,
@@ -288,29 +412,43 @@ $('ask').querySelector('form').onsubmit = async e => {
   $('send').disabled = true; $('askS').textContent = aiName() + ' is thinking of another way to explain it. About 20 to 40 seconds.';
   try {
     let answer, session = (l.meta.ai || 'claude') === S.ai ? l.meta.session : '';   // a chat belongs to the AI that started it
-    const ask = async (id, resume) => { const r = await send(id, resume); session = r.session; return parseAnswer(r.text) };
+    const ask = async (id, resume) => { chat = id; const r = await send(id, resume); session = r.session; return parseAnswer(r.text) };
     // The same chat continues, so the AI remembers the material. If that chat is gone, start a new one with everything in it.
-    if (session) try { answer = await ask(session, true) } catch (x) { if (mine !== job) return; if (x.refused) throw x; session = '' }
+    if (session) try { answer = await ask(session, true) } catch (x) { if (mine !== asking) return; if (x.refused) throw x; session = '' }
     if (!session) answer = await ask(newId(), false)
-    if (mine !== job) return;
+    if (mine !== asking) return;
     const t = makeTrack(answer.scenes, true); l.meta.session = session; l.meta.ai = S.ai; l.asks.push({ question, scenes: answer.scenes, note: answer.note }); store('lessons', l); notes(); $('askS').textContent = ''; playing = true; use(t);
-  } catch (x) { if (mine === job) $('askS').textContent = say(x) } finally { if (mine === job) $('send').disabled = false }
+  } catch (x) { if (mine === asking) $('askS').textContent = say(x) } finally { if (mine === asking) $('send').disabled = false }
 };
-$('back').onclick = () => { job++; $('send').disabled = false; call('cancel'); $('ask').hidden = true; if (track === main) return toggle(); playing = true; use(main) };
+$('back').onclick = () => { asking++; $('send').disabled = false; listen(false); if (chat) call('cancel', { session: chat }); $('ask').hidden = true; if (track === main) return toggle(); playing = true; use(main) };
 
 // ---- Quiz ----
 function tab(n) { for (const [id, b] of [['lesson', 'tL'], ['quiz', 'tQ'], ['notes', 'tN']]) { $(id).hidden = id !== n; $(b).ariaPressed = id === n } $('notes').parentNode.scrollTop = 0 }
 $('tL').onclick = () => { tab('lesson'); follow() }; $('tQ').onclick = () => tab('quiz'); $('tN').onclick = () => tab('notes');
+/// One question. Calls `answered(good)` once.
+function card(parent, q, answered) {
+  const c = el('div', null, parent), order = q.options.map((text, i) => ({ text, good: i === 0, at: Math.random() })).sort((a, b) => a.at - b.at); c.className = 'card'; el('p', q.q, c);
+  const buttons = order.map(o => { const b = el('button', o.text, c); b.className = 'opt'; b.onclick = () => {
+    buttons.forEach((x, i) => { x.disabled = true; if (order[i].good) { x.classList.add('right'); x.textContent = '✓ ' + order[i].text } }); if (!o.good) { b.classList.add('wrong'); b.textContent = '✕ ' + o.text }
+    el('p', (o.good ? 'Yes. ' : 'Not quite. ') + (q.why || ''), c).className = 'why'; answered(o.good);
+  }; return b });
+  return c;
+}
+// Questions answered wrong come back on the start screen some days later.
+let missed = JSON.parse(localStorage.missed || '[]');
+const keepMissed = () => localStorage.missed = JSON.stringify(missed), dueNow = () => missed.filter(q => q.due <= Date.now());
+function showAgain() { const n = dueNow().length; $('again').hidden = !n; $('again').textContent = n === 1 ? 'Try 1 question you missed before' : 'Try ' + n + ' questions you missed before' }
+$('again').onclick = () => {
+  screen('review'); const R = $('review'); R.replaceChildren(); el('h2', 'Try these again', R); el('p', 'You missed these before. Get one right and it comes back later, until you know it.', R).className = 'hint';
+  for (const q of dueNow()) { const c = card(R, q, good => { const next = reviewNext(q, good, Date.now()); missed = missed.filter(x => x !== q); if (next) missed.push(next); keepMissed() }); const f = el('div', 'From ' + q.from); f.className = 'hint'; c.prepend(f) }
+};
 function quiz() {
   const Q = $('quiz'), list = (lesson.made?.quiz || []).filter(q => q.q && q.options?.length > 1); Q.replaceChildren(); el('h2', 'Check yourself', Q);
   const score = el('p', '', Q); let right = 0, done = 0;
-  for (const q of list) {
-    const c = el('div', null, Q), order = q.options.map((text, i) => ({ text, good: i === 0, at: Math.random() })).sort((a, b) => a.at - b.at); c.className = 'card'; el('p', q.q, c);
-    const buttons = order.map(o => { const b = el('button', o.text, c); b.className = 'opt'; b.onclick = () => {
-      buttons.forEach((x, i) => { x.disabled = true; if (order[i].good) { x.classList.add('right'); x.textContent = '✓ ' + order[i].text } }); if (!o.good) { b.classList.add('wrong'); b.textContent = '✕ ' + o.text }
-      el('p', (o.good ? 'Yes. ' : 'Not quite. ') + (q.why || ''), c).className = 'why'; right += o.good; done++; score.textContent = right + ' of ' + done + ' right' + (done === list.length ? '. All done.' : '');
-    }; return b });
-  }
+  for (const q of list) card(Q, q, good => {
+    right += good; done++; score.textContent = right + ' of ' + done + ' right' + (done === list.length ? '. All done.' : '');
+    if (!good && !missed.some(x => x.q === q.q)) { missed.push(reviewNext({ q: q.q, options: q.options, why: q.why, lesson: lesson.meta.id, from: lesson.meta.title }, false, Date.now())); keepMissed() }
+  });
   const again = el('button', 'Try the quiz again', Q); again.onclick = quiz;
 }
 
@@ -325,7 +463,7 @@ function notes() {
     (n.groups || []).forEach(g => list(g.name, g.points));
     if (n.table?.rows?.length) { el('h3', n.table.caption, N); const t = el('table', null, N); const row = (r, c) => { const tr = el('tr', null, t); r.forEach(x => el(c, x, tr)) }; row(n.table.columns || [], 'th'); n.table.rows.forEach(r => row(r, 'td')) }
     list('Be careful', n.cautions);
-  } else el('p', 'Teaching and Summarize make one-page notes. Reading only reads.', N);
+  } else el('p', lesson.made ? 'The notes come with the last part.' : 'Teaching and Summarize make one-page notes. Reading only reads.', N);
   list('Your questions', lesson.asks.map(a => a.question + ' ' + (a.note || '')));
   const r = el('div', null, N); r.className = 'row'; const add = (text, f) => el('button', text, r).onclick = f;
   if (n) add('Download as PDF', () => call('savePDF', { name: lesson.meta.title }).catch(e => el('p', say(e), N).className = 'err'));
@@ -333,12 +471,30 @@ function notes() {
 }
 async function openProjectQuietly(id) { try { project = await load('projects', id) } catch { project = null } }
 
-screen('home'); showLibrary();
+// ---- Things sent from other apps ----
+async function arrived() {   // only fills the box; the user presses Start
+  const items = await call('inbox'); if (!items.length) return; if (!$('welcome').hidden) localStorage.welcomed = 1;
+  if ($('home').hidden) { const making = lesson?.meta.making && main; goHome(making ? 'I kept your place. Open the unfinished lesson in History to carry on.' : '') } naming(false);
+  $('input').value = [$('input').value.trim(), ...items].filter(Boolean).join('\n'); $('input').focus();
+}
+async function readScreen() {
+  let mine; try {
+    const picture = await call('grab'); if (!picture) return;
+    goHome(); project = null; mine = ++job; busy('Reading your screen…', 'Finding the words.');
+    const d = await call('open', { name: 'Screen, ' + new Date().toLocaleString('en', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), data: picture }); if (mine === job) make('reading', [d]);
+  } catch (e) { if (!mine || mine === job) goHome(say(e)) }
+}
+$('grab').onclick = readScreen;
+async function checkUpdate(always) {
+  if (!always && Date.now() - (localStorage.checked || 0) < 864e5) return; const v = await call('update'); localStorage.checked = Date.now();
+  if (newer(v.latest, v.here)) { $('update').hidden = false; $('update').replaceChildren(); el('span', 'Version ' + v.latest + ' is out. ', $('update')); el('button', 'Get it', $('update')).onclick = () => call('website', { id: 'update' }) } return v;
+}
+
 
 // ---- Self-test, used only by `TeachMe --check` ----
 async function selfCheck(kind, input, data) {
-  if (kind === 'settings') { $('tG').click(); await new Promise(r => setTimeout(r, 6000)); return $('settings').innerText }
-  await ready; if (kind === 'show') { await resume(input); if (!main) return 'STOPPED: ' + $('homeErr').textContent; playing = false; au.pause(); return 'reopened at ' + main.idx }
+  if (kind === 'settings') { $('tG').click(); await pause(6000); return $('settings').innerText }
+  await ready; localStorage.welcomed = 1; screen('home'); if (kind === 'show') { await resume(input); if (!main) return 'STOPPED: ' + $('homeErr').textContent; playing = false; au.pause(); return 'reopened at ' + main.idx }
   if (kind !== 'project') setMode(kind);
   if (kind === 'project') {   // project with two sources, a lesson, a question, back to the lesson, then reopened from history
     const wait = async f => { for (let i = 0; !f(); i++) { if (i > 1500 || !$('manual').hidden) throw new Error('stuck: ' + $('busyS').textContent + $('homeErr').textContent + $('askS').textContent); await new Promise(r => setTimeout(r, 200)) } }, steps = [];
@@ -353,13 +509,14 @@ async function selfCheck(kind, input, data) {
     } catch (e) { steps.push('FAILED ' + say(e)) } return steps.join('\n');
   }
   if (data) setFiles([new File([Uint8Array.from(atob(data), c => c.charCodeAt(0))], input.split('/').pop())]); else $('input').value = input;
-  $('start').click(); while ($('home').hidden && !main && $('manual').hidden) await new Promise(r => setTimeout(r, 200));
+  const begun = Date.now(); $('start').click(); while ($('home').hidden && !main && $('manual').hidden) await new Promise(r => setTimeout(r, 200));
   if (!main) return 'STOPPED: ' + ($('homeErr').textContent || $('busyS').textContent);
+  const heardAfter = Math.round((Date.now() - begun) / 1000); while (lesson.meta.making && !$('live').querySelector('button')) await pause(300);
   playing = false; au.pause(); update(); await lastSave;
-  return JSON.stringify({ minutes: +(startOf(main, main.length.length) / 60).toFixed(1), kinds: main.scenes.map(s => s.visual?.kind), saved: (await call('list', { kind: 'lessons' })).length, lesson: lesson.made && { ...lesson.made } });
+  return JSON.stringify({ heardAfter, problem: $('live').textContent, minutes: +(startOf(main, main.length.length) / 60).toFixed(1), kinds: main.scenes.map(s => s.visual?.kind), saved: (await call('list', { kind: 'lessons' })).length, lesson: lesson.made && { ...lesson.made } });
 }
 async function selfShow(n) {
-  if (!$('settings').hidden) { $('settings').scrollTop = n * 560; return n < 3 }
+  if (!$('settings').hidden) { $('settings').scrollTop = n * 560; return n < 4 }
   const all = main?.scenes.length || 0;
   if (n < all && main.staged) { const i = main.beats.findLastIndex(b => b.scene === n); main.idx = i; draw(); return true }
   const extra = n - (main?.staged ? all : 0); if (extra === 0) { tab(lesson?.made?.quiz ? 'quiz' : 'lesson'); return !!main } if (extra === 1) { screen('home'); await showLibrary(); return true } if (extra === 2 && main) { screen('player'); tab('notes'); return true } return false;

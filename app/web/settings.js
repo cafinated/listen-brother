@@ -11,6 +11,16 @@ const aiName = () => ({ claude: 'Claude', chatgpt: 'ChatGPT' })[S.ai] || chosen(
 const readerChoice = () => { const m = chosen('reader', S.reader); return m ? { id: 'local', address: m.address, model: m.model } : { id: S.reader } };
 function voiceChoice(id = S.voice) { const v = S.added.find(a => a.kind === 'voice' && keyOf(a) === id); return v ? { engine: 'added', address: v.address, model: v.model, speaker: v.speaker } : { engine: id, speaker: S.speaker[id] || '' } }
 
+// The voices Swift can speak with. Hindi and Hinglish need a Hindi one; a conversation needs a second one that sounds different.
+let engines = [];
+const hindiVoices = () => engines.filter(e => e.installed).flatMap(e => e.speakers.filter(s => /Hindi/.test(s.name)).map(s => ({ id: e.id + ' ' + s.id, name: s.name.split(',')[0] + ' (' + e.name + ')', engine: e.id, speaker: s.id })));
+function hindiVoice() { const all = hindiVoices(), v = all.find(x => x.id === S.hindi) || all[0]; return v ? { engine: v.engine, speaker: v.speaker } : voiceChoice() }
+function secondVoice(v) {
+  const all = engines.find(e => e.id === v.engine)?.speakers || [], me = all.find(s => s.id === v.speaker), place = s => s?.name.split(', ')[1]?.replace(/ (wo)?man$/, ''), woman = s => / woman$/.test(s?.name);
+  const others = all.filter(s => s !== me && place(s) === place(me)), other = others.find(s => s.id === 'am_michael' && woman(me)) || others.find(s => woman(s) !== woman(me)) || others[0];
+  return other ? { ...v, speaker: other.id } : v;
+}
+
 const gb = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e8 ? (b / 1e9).toFixed(2) + ' GB' : b >= 1e6 ? Math.round(b / 1e6) + ' MB' : b ? 'under 1 MB' : '';
 let seen = null, news = {}, active = {}, trying = 0;   // news: last message per row; active: installs and sign-ins under way
 function installing(key, part) { if (!active[key]) return; active[key] = part > 0.01 ? 'Installing ' + Math.floor(part * 100) + '%' : 'Starting…'; const s = document.querySelector(`[data-key="${CSS.escape(key)}"] .state`); if (s) s.textContent = active[key] }
@@ -36,7 +46,7 @@ async function work(id, text, run, failed) {
 }
 async function refresh() {
   const addresses = S.added.map(a => a.address).filter(Boolean);
-  try { seen = await call('settings', { addresses }) } catch (e) { $('setErr').textContent = say(e) }
+  try { seen = await call('settings', { addresses }); engines = seen.voices } catch (e) { $('setErr').textContent = say(e) }
   drawSettings();
 }
 
@@ -58,21 +68,23 @@ async function tryVoice(id, b) {
   try {
     const v = voiceChoice(id), hindi = /hi[-_]IN|^h[fm]_/.test(v.speaker) || /Hindi/.test(seen.voices.find(e => e.id === id)?.speakers.find(s => s.id === v.speaker)?.name);
     const sound = await call('say', { voice: v, text: hindi ? 'नमस्ते! मैं आपको यह पाठ पढ़कर सुनाऊँगी।' : 'Hey! Sit back, and I will read this one to you. It only takes a few minutes.' });
-    if (mine === trying && !$('settings').hidden) { au.onloadedmetadata = null; au.src = 'data:audio/wav;base64,' + sound; au.playbackRate = 1; await au.play() }
+    if (mine === trying && !main) { au.onloadedmetadata = null; au.src = 'data:audio/wav;base64,' + sound; au.playbackRate = 1; await au.play() }
   } catch (e) { news[id] = say(e); drawSettings() } finally { b.textContent = text; b.disabled = false }
 }
 
 function drawSettings() {
-  if (!seen || $('settings').hidden) return;
-  const [A, V, R] = ['setAI', 'setVoice', 'setReader'].map(i => { $(i).replaceChildren(); return $(i) });
+  const first = !$('welcome').hidden; if (!seen || $('settings').hidden && !first) return;
+  const [A, V, R] = ['AI', 'Voice', 'Reader'].map(i => { for (const box of ['set', 'w']) $(box + i)?.replaceChildren(); return $((first ? 'w' : 'set') + i) });
   option(A, 'ai', cloudRow('claude', 'Claude', 'Makes the best lessons and pictures. Uses your own Claude plan.', 'Claude Code', [{ id: 'opus', name: 'Opus, best' }, { id: 'sonnet', name: 'Sonnet, faster' }, { id: 'haiku', name: 'Haiku, quickest' }]));
   option(A, 'ai', cloudRow('chatgpt', 'ChatGPT', 'Uses your own ChatGPT plan.', 'ChatGPT app', [{ id: '', name: 'Automatic' }, ...(seen.chatgpt.models || [])]));
-  locals('ai').forEach(m => option(A, 'ai', localRow(m, 'ai', 'Runs on this Mac, free and private. Much simpler lessons.')));
-  if (!seen.servers[OLLAMA]) el('p', 'Models on this Mac need Ollama, a free app. Install it and open it, then come back here.', A).className = 'hint';
+  if (!first) locals('ai').forEach(m => option(A, 'ai', localRow(m, 'ai', 'Runs on this Mac, free and private. Much simpler lessons.')));
+  if (!first && !seen.servers[OLLAMA]) el('p', 'Models on this Mac need Ollama, a free app. Install it and open it, then come back here.', A).className = 'hint';
   for (const v of seen.voices) option(V, 'voice', { id: v.id, name: v.name, about: v.about, size: gb(v.bytes), usable: v.installed && v.speakers.length > 0, good: v.installed, state: v.id === 'apple' ? 'Built in' : v.installed ? 'Installed' : 'Not installed',
     action: v.installed ? null : ['Install', () => work(v.id, 'Starting…', () => call('install', { key: v.id, engine: v.id }))],
     extra: e => { S.speaker[v.id] ||= v.speakers[0].id; el('span', 'Voice', e); dropdown(v.speakers, S.speaker[v.id], x => { S.speaker[v.id] = x; keep(); drawSettings() }, v.name + ' voice', e); const b = button('Hear it', () => tryVoice(v.id, b), e) } });
   for (const v of S.added.filter(a => a.kind === 'voice')) { const on = !!seen.servers[v.address], id = keyOf(v); option(V, 'voice', { id, name: v.name, about: v.address, usable: on, good: on, state: on ? 'Ready' : 'Not answering', extra: e => { const b = button('Hear it', () => tryVoice(id, b), e) }, remove: () => { S.added = S.added.filter(a => a !== v); if (S.voice === id) S.voice = 'kokoro'; keep(); drawSettings() } }) }
+  if (first) return;
+  const hindi = hindiVoices(), h = $('setHindi'); h.replaceChildren(); el('span', 'Voice for Hindi and Hinglish', h); if (hindi.length) dropdown(hindi, S.hindi || hindi[0].id, v => { S.hindi = v; keep() }, 'Hindi voice', h); else el('span', 'Install Paradee to get one.', h).className = 'hint';
   option(R, 'reader', { id: 'defuddle', name: 'Defuddle', about: 'Quick, and keeps the most text. Good for almost every page.', size: 'under 1 MB', usable: true, good: true, state: 'Built in' });
   option(R, 'reader', { id: 'readability', name: 'Readability', about: "Firefox's reader view. Stricter: try it when a page still has clutter.", size: 'under 1 MB', usable: true, good: true, state: 'Built in' });
 option(R, 'reader', { id: 'page', name: 'Whole page', about: 'Keeps everything, clutter too. Use it when part of an article is missing.', usable: true, good: true, state: 'Built in' });
@@ -91,6 +103,11 @@ for (const f of document.querySelectorAll('form[data-add]')) {
     S.added.push(a); if (cloud) S.model[w] = model; keep(); out.textContent = ''; f.reset(); show(); f.closest('details').open = false; refresh();
   };
 }
+$('copyMark').onclick = async () => { await call('copy', { text: "javascript:location.href='listenbrother://add?url='+encodeURIComponent(location.href)" }); $('copyMark').textContent = 'Copied'; setTimeout(() => $('copyMark').textContent = 'Copy the browser button', 1500) };
+$('checkUp').onclick = async () => { $('upS').textContent = 'Checking…'; try { const v = await checkUpdate(true); $('upS').textContent = newer(v.latest, v.here) ? 'Version ' + v.latest + ' is out. You have ' + v.here + '. Get it from the start screen.' : 'You have the newest version, ' + v.here + '.' } catch { $('upS').textContent = "I couldn't check. Are you online?" } };
+$('wGo').onclick = () => { localStorage.welcomed = 1; goHome() };
 $('tG').onclick = () => { goHome(); screen('settings'); $('title').textContent = 'Settings'; drawSettings(); refresh() };
-addEventListener('focus', () => { if (!$('settings').hidden && !Object.keys(active).length) refresh() });   // back from the browser or from installing something
-call('say', { text: '', voice: voiceChoice() }).catch(() => {});   // so the first sentence starts quickly
+addEventListener('focus', () => { if ((!$('settings').hidden || !$('welcome').hidden) && !Object.keys(active).length) refresh() });   // back from the browser or from installing something
+if (localStorage.welcomed) { screen('home'); showLibrary() } else { screen('welcome'); refresh() }
+call('voices').then(v => { engines = v; if (v.find(e => e.id === S.voice)?.installed) call('say', { text: '', voice: voiceChoice() }).catch(() => {}) });   // so the first sentence starts quickly; never starts a download by itself
+arrived(); checkUpdate().catch(() => {});
