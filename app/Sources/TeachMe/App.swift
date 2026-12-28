@@ -198,7 +198,7 @@ final class Bridge: NSObject, ObservableObject, WKScriptMessageHandlerWithReply,
 }
 
 /// `TeachMe --check <link or file>…` prints what the app reads from each one, and times the voice.
-/// `call:{"op":…}` sends one request straight to the app; `settings:` opens Settings.
+/// `js:<file>` runs a test script in the page. `call:{"op":…}` sends one request straight to the app; `settings:` opens Settings.
 /// `teach:`, `summarize:` or `reading:` in front runs it through the real screens; `show:<lesson id>` reopens a saved one. Uses a throwaway library.
 @MainActor
 private func check() async {
@@ -215,6 +215,14 @@ private func check() async {
             print("took \(Date().timeIntervalSince(start))s"); continue
         }
         let parts = arg.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+        if parts.count == 2, parts[0] == "js" {   // runs a test script in the page, such as app/flow.test.js, and takes a picture
+            let web = Bridge.shared.web
+            while (try? await web.evaluateJavaScript("typeof selfShow")) as? String != "function" { try? await Task.sleep(for: .milliseconds(200)) }
+            do { print("\n=== \(arg)\n\(try await web.callAsyncJavaScript(String(contentsOf: URL(fileURLWithPath: parts[1]), encoding: .utf8), contentWorld: .page) ?? "")") } catch { print("\n=== \(arg)\nFAILED: \((error as NSError).userInfo["WKJavaScriptExceptionMessage"] ?? error)") }
+            try? await Task.sleep(for: .milliseconds(700))
+            try? await web.takeSnapshot(configuration: nil).tiffRepresentation?.write(to: URL.temporaryDirectory.appending(path: "teachme-js-\((parts[1] as NSString).lastPathComponent).tiff"))
+            continue
+        }
         if parts.count == 2, ["teach", "summarize", "reading", "show", "project", "settings"].contains(parts[0]) {
             while (try? await Bridge.shared.web.evaluateJavaScript("typeof selfShow")) as? String != "function" { try? await Task.sleep(for: .milliseconds(200)) }
             let web = Bridge.shared.web; if let js = ProcessInfo.processInfo.environment["CHECK_JS"] { _ = try? await web.evaluateJavaScript(js) }   // for this run only

@@ -29,7 +29,7 @@ final class AI {
         let awake = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Preparing a lesson")
         defer { ProcessInfo.processInfo.endActivity(awake) }
         switch id {
-        case "claude": return ["session": session, "text": try await claude(model, prompt, pictures, session, resume, name, folder, live)]
+        case "claude": return ["session": session, "text": try await claude(model, ai["effort"] as? String == "medium" ? "medium" : "low", prompt, pictures, session, resume, name, folder, live)]
         case "chatgpt": return try await chatGPT(model, prompt, pictures, session, resume, folder)
         default:
             if resume { throw Failure("Local models don't keep chats.") }   // the page then sends everything again
@@ -39,7 +39,8 @@ final class AI {
         }
     }
 
-    private func claude(_ model: String, _ prompt: String, _ pictures: [Picture], _ session: String, _ resume: Bool, _ name: String, _ folder: URL, _ live: @escaping (String?) -> Void) async throws -> String {
+    /// Measured on a 5 minute lesson: low effort starts in 1 minute, medium in 2, high in 4, with pictures nearly as good.
+    private func claude(_ model: String, _ effort: String, _ prompt: String, _ pictures: [Picture], _ session: String, _ resume: Bool, _ name: String, _ folder: URL, _ live: @escaping (String?) -> Void) async throws -> String {
         guard let tool = Self.tool("claude") else { throw Failure("Claude Code isn't installed on this Mac. Open Settings to get it.") }
         var content: [[String: Any]] = pictures.flatMap { p -> [[String: Any]] in
             [["type": "text", "text": p.label],
@@ -50,7 +51,7 @@ final class AI {
         // No tools, plugins or settings: Claude only reads the text and answers.
         let events = try await run(tool, ["-p", "--model", model.isEmpty ? "opus" : model, "--safe-mode", "--tools", "", "--strict-mcp-config",
                                           resume ? "--resume" : "--session-id", session, "--name", "Listen Brother: " + name.prefix(80),
-                                          "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+                                          "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--effort", effort,
                                           "--system-prompt", "You output only the JSON you are asked for."], input, folder, session, live)
         guard let result = events.last(where: { $0["type"] as? String == "result" }) else { throw Failure("Claude didn't answer. Check your internet connection and try again.") }
         let text = result["result"] as? String ?? ""

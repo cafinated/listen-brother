@@ -25,13 +25,12 @@ function screen(name) {
 // ---- Start screen ----
 const TIMES = [3, 5, 10, 15, 20, 0];   // minutes; 0 is "Take your time"
 const minutesText = m => m <= 1 ? 'a minute' : m + ' minutes';
-// Measured: Claude needs about 33 seconds for each minute of teaching and 10 for a summary; ChatGPT about half. Claude can be heard while it writes.
-const prepTime = (minutes, kind) => minutesText(Math.max(1, Math.round(minutes * (kind === 'teach' ? 33 : 10) * (S.ai === 'chatgpt' ? .5 : 1) / 60)));
-const startsIn = (minutes, kind) => S.ai === 'claude' ? 'You can start listening in about a minute.' : `Ready in about ${prepTime(minutes, kind)}.`;
+// Measured: the first part, up to 5 minutes long, takes Claude or ChatGPT about a minute.
+const startsIn = () => !['claude', 'chatgpt'].includes(S.ai) ? 'A model on this Mac can take several minutes to begin.' : 'You can start listening in about a minute.';
 const timeStops = TIMES.map((m, i) => { const b = el('button', m ? m + ' min' : 'Take your time', $('stops')); b.type = 'button'; b.tabIndex = -1; b.onclick = () => { $('time0').value = i; $('time0').oninput() }; return b });
 function showTime() {
   const i = +$('time0').value, m = TIMES[i]; timeStops.forEach((b, k) => b.className = k === i ? 'on' : ''); $('time0').setAttribute('aria-valuetext', m ? m + ' minutes' : 'Take your time');
-  $('timeHint').textContent = m ? `About ${m} minutes to listen, less if there isn't much to cover. ${startsIn(m, mode)}` : `No rush: everything important, with more examples. Up to 30 minutes. ${startsIn(30, mode)}`;
+  $('timeHint').textContent = m ? `About ${m} minutes to listen, less if there isn't much to cover. ${startsIn()}` : `No rush: everything important, with more examples. Up to 30 minutes. ${startsIn()}`;
 }
 $('time0').value = localStorage.time || 2;
 $('time0').oninput = () => { localStorage.time = $('time0').value; showTime() };
@@ -181,7 +180,7 @@ async function playQueued(q) {
 $('playQ').onclick = () => playQueued(queue[0]);
 
 // ---- Making a lesson, summary or reading ----
-// lesson: { meta: { id, title, mode, docs: [ids], project, projectName, session, ai, lang, two, making, opened, done }, request (only while making), made, asks, idx, pos }
+// lesson: { meta: { id, title, mode, docs: [ids], project, projectName, session, ai, lang, two, making, part, opened, done }, request (only while making), made, asks, idx, pos }
 let docs = [], lesson = null, request = '', wanted = null;
 const isPicture = d => d.pages === 1 && d.words < 5;
 async function make(kind, material, wish = '', o = options()) {
@@ -197,28 +196,33 @@ async function make(kind, material, wish = '', o = options()) {
   const all = docs.flatMap((d, n) => [...Array(d.pages).keys()].map(i => ({ doc: d.id, i, label: `Document ${n + 1}, page ${i + 1}:` }))), pages = all.slice(0, MAX_PICTURES);
   if (all.length > pages.length) extra += `\n- Only the first ${MAX_PICTURES} pages are attached as pictures. The text covers everything.`;
   const source = docs.map((d, n) => `<document number="${n + 1}" title="${d.title.replace(/["<>]/g, '')}">\n${d.text || '(Only a picture. Look at the attached page.)'}\n</document>`).join('\n');
-  request = fill(template, { MINUTES: String(minutes), WORDS: String(target), LISTENER: LEVELS[o.level], EXTRA: extra, SOURCE: source, ICONS: Object.keys(ICONS).join(' ') });
+  request = fill(template, { MINUTES: String(minutes), WORDS: String(target), SCENES: String(Math.max(3, Math.round(target / 90))), LISTENER: LEVELS[o.level], EXTRA: extra, SOURCE: source, ICONS: Object.keys(ICONS).join(' ') });
   if (!template.includes('{{SOURCE}}')) request += '\n\n<source>\n' + source + '\n</source>';
-  busy(aiName() + (kind === 'teach' ? ' is preparing your lesson' : ' is summarizing'), `About ${minutesText(minutes)} to listen. ${startsIn(minutes, kind)}`);
+  busy(aiName() + (kind === 'teach' ? ' is preparing your lesson' : ' is summarizing'), `About ${minutesText(minutes)} to listen. ${startsIn()}`);
   make.useAnswer = answer => { const made = parseAnswer(answer); flatten(made.scenes); job++; play(fresh(made)) };
-  if (mine === job) return write({ prompt: request, pages, kind, name: docs[0].title }, fresh);
+  if (mine === job) return write({ prompt: request, pages, kind, name: docs[0].title, words: target, parts: Math.ceil(minutes / 5) }, fresh);
 }
 
 // Sends the request and plays the answer while it is still being written. If the connection drops, asks for only what is missing.
+// Longer lessons are made in parts of about 5 minutes in one chat: listening starts sooner, and one long answer comes out far shorter than asked.
 const pause = ms => new Promise(r => setTimeout(r, ms));
 const dropped = e => /internet|connection|network|offline|ENOTFOUND|overloaded/i.test(say(e));
-const rest = scenes => '\n\n<already_heard>' + JSON.stringify(scenes, (k, x) => k === 'svg' ? undefined : x) + '</already_heard>\nYour answer was cut off after these ' + scenes.length + ' scenes, and the listener has heard them. Return the same JSON with only the scenes that come after them, plus the quiz and notes if they were asked for. The length above is for the whole lesson. Scene numbers in "figures" still count from the first scene.';
+const rest = scenes => '\n\n<already_heard>' + JSON.stringify(scenes, (k, x) => k === 'svg' ? undefined : x) + '</already_heard>\nYour answer was cut off after these ' + scenes.length + ' scenes, and the listener has heard them. Return the same JSON with only the scenes that come after them. The length above is for the whole lesson. Scene numbers in "figures" still count from the first scene.';
+const partOf = (k, n, words) => n < 2 ? '' : `\n\nThis one is long, so give it to me over ${n} replies, called parts, of about ${Math.round(words / n)} spoken words, or ${Math.max(3, Math.round(words / n / 80))} scenes, each. No files are needed, your reply is the JSON itself. Reply now with only part ${k}. ` + (k === 1 ? 'First plan what each part covers. Then begin with the big picture and the first ideas. Do not sum up yet.'
+  : k < n ? 'Carry on where the last part stopped, with the next ideas. Do not repeat anything and do not sum up yet. If too little is left to fill it, end the lesson in this part and add "notes", and "quiz" if it was asked for.' : 'This is the last part. Cover what is left, then close the whole lesson.')
+  + (k < n ? ' Return the same JSON with only the new scenes, without "quiz" and "notes".' : ' Return the same JSON with only the new scenes, plus "notes", and "quiz" if it was asked for, about all parts. Scene numbers in "figures" count from the first scene of part 1.');
 let streaming = null;
 function streamed(id, text) { if (streaming?.id === id) streaming.add(text) }
 function status(text, again) { $('live').replaceChildren(); if (text) el('span', text + ' ', $('live')); if (again) el('button', 'Try again', $('live')).onclick = again }
 async function write(req, fresh, l = null) {
-  const mine = job; let bad = 0, drops = 0; if (l) status('Making the rest of it…');
+  const mine = job, parts = req.parts || 1, making = () => status(parts > 1 ? 'You can listen now. Part ' + ((l.meta.part || 0) + 1) + ' of ' + parts + ' is being made.' : 'You can listen now. The rest is still being made.');
+  let bad = 0, drops = 0, session = ''; if (l) making();
   for (;;) {
-    const id = newId(), base = l ? l.made.scenes.length : 0; let raw = '', restarted = false;
+    const base = l ? l.made.scenes.length : 0, part = (l?.meta.part || 0) + 1, resume = !!session, id = session || newId(); let raw = '', restarted = false;
     const take = made => {
       if (l) return extend(l, made.scenes.slice(l.made.scenes.length - base));
       if (!beatsOf(made.scenes).length) return;
-      l = fresh({ title: made.title, scenes: made.scenes }); l.request = req; l.meta.making = true; l.meta.ai = S.ai; play(l); status('You can listen now. The rest is still being made.');
+      l = fresh({ title: made.title, scenes: made.scenes }); l.request = req; l.meta.making = true; l.meta.ai = S.ai; play(l); making();
     };
     streaming = { id, add(text) {
       if (mine !== job || restarted) return;
@@ -226,18 +230,22 @@ async function write(req, fresh, l = null) {
       if (l && l.made.scenes.length > base) { restarted = true; call('cancel', { session: id }) } else raw = '';   // a second try would tell it differently, so ask for the rest instead
     } };
     try {
-      const { text, session } = await call('ask', { ai: aiChoice(), session: id, prompt: req.prompt + (base ? rest(l.made.scenes) : ''), pages: req.pages, name: req.name, project: project?.meta.name || '' });
+      // The first part is quick so listening can start. Nobody waits for the others, so they get more thought.
+      const { text, session: chat } = await call('ask', { ai: { ...aiChoice(), effort: part > 1 ? 'medium' : 'low' }, session: id, resume, prompt: (resume ? '' : req.prompt + (base ? rest(l.made.scenes) : '')) + partOf(part, parts, req.words), pages: resume ? [] : req.pages, name: req.name, project: project?.meta.name || '' });
       if (mine !== job) return;
-      const made = parseAnswer(text); if (!l) flatten(made.scenes); take(made);
-      Object.assign(l.made, { quiz: made.quiz, notes: made.notes }); Object.assign(l.meta, { title: made.title || l.meta.title, session, ai: S.ai }); delete l.meta.making; delete l.request;
+      const made = parseAnswer(text); if (!l) flatten(made.scenes); take(made); bad = drops = 0;
+      if (part < parts && !made.notes) { l.meta.part = part; session = chat; making(); store('lessons', l); continue }
+      Object.assign(l.made, { quiz: made.quiz, notes: made.notes }); Object.assign(l.meta, { title: l.made.title || l.meta.title, session: chat, ai: S.ai }); delete l.meta.making; delete l.meta.part; delete l.request;
       if (lesson === l) { $('title').textContent = l.meta.title; $('tQ').hidden = !l.made.quiz?.length; $('tA').disabled = false; quiz(); notes(); status(''); update(); if (waiting) { waiting = false; finished() } } return store('lessons', l);
     } catch (e) {
       if (mine !== job) return;
       if (e.refused && !l) return goHome(aiName() + ' could not use this: ' + say(e));
+      session = '';   // that chat may be broken or gone, so the next try sends everything again
       if ((restarted || dropped(e)) && drops++ < 5) {
         const text = 'The connection dropped. I carry on by myself when it is back.'; if (l) status(text); else busy(aiName() + ' is waiting', text);
-        await pause(3000 * drops); while (mine === job && !navigator.onLine) await pause(2000); if (mine !== job) return; if (l) status('Making the rest of it…'); continue;
+        await pause(3000 * drops); while (mine === job && !navigator.onLine) await pause(2000); if (mine !== job) return; if (l) making(); continue;
       }
+      if (resume) continue;
       const unusable = !/^(Claude|ChatGPT|That took|I couldn|The model|“)/.test(say(e)); if (unusable && !bad++) continue;
       const text = unusable ? 'The answer from ' + aiName() + " wasn't a usable lesson." + (localStorage['prompt-' + req.kind] ? ' Your edited prompt may be the cause; try restoring the original.' : '') : say(e);
       if (l) { if (waiting) { waiting = playing = false; update() } return status('The rest could not be made. ' + text, () => write(req, null, l)) }
