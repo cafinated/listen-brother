@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4
+## 1.4, 29 December 2026
 - Choose what reads the text in photos, scans and your screen. Apple's works best without a download, or use GLM-OCR, Gemma or any model that can see pictures
 - Cancel now also stops a long scan while it is being read
 
