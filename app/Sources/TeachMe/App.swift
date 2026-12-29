@@ -8,7 +8,7 @@ func webFile(_ name: String) -> URL { Bundle.main.resourceURL!.appending(path: "
 @main
 struct TeachMeApp: App {
     @ObservedObject private var bridge = Bridge.shared
-    init() { if CommandLine.arguments.contains("--check") { Task { await check() } } else { DispatchQueue.main.async { Anywhere.shared.start() } } }
+    init() { if CommandLine.arguments.contains("--check") { Task { await check() } } else { DispatchQueue.main.async { if Place.settle() { Anywhere.shared.start() } } } }
     var body: some Scene {
         Window("Listen Brother", id: "main") {
             WebView().ignoresSafeArea().frame(minWidth: bridge.mini ? 380 : 820, minHeight: bridge.mini ? 150 : 600)
@@ -201,7 +201,7 @@ final class Bridge: NSObject, ObservableObject, WKScriptMessageHandlerWithReply,
 }
 
 /// `TeachMe --check <link or file>…` prints what the app reads from each one, and times the voice.
-/// `js:<file>` runs a test script in the page. `call:{"op":…}` sends one request straight to the app; `settings:` opens Settings.
+/// `js:<file>` runs a test script in the page. `call:{"op":…}` sends one request straight to the app; `settings:` opens Settings. `place:` tests the rule of one copy.
 /// `teach:`, `summarize:` or `reading:` in front runs it through the real screens; `show:<lesson id>` reopens a saved one. Uses a throwaway library.
 @MainActor
 private func check() async {
@@ -217,6 +217,7 @@ private func check() async {
             do { print("\n=== \(arg.prefix(200))\n\(String(describing: try await Bridge.shared.answer(m["op"] as? String ?? "", m)).prefix(m["show"] as? Int ?? 1500))") } catch { print("\n=== \(arg.prefix(200))\nFAILED: \(error.localizedDescription)") }
             print("took \(Date().timeIntervalSince(start))s"); continue
         }
+        if arg == "place:" { print("\n=== \(arg)\n\((try? Place.test()) ?? "place FAILED")"); continue }
         let parts = arg.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
         if parts.first == "listenbrother" {   // what a link from the browser would put in the box
             Anywhere.shared.open(URL(string: arg)!); try? await Task.sleep(for: .seconds(1))

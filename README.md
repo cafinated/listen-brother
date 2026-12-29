@@ -31,7 +31,7 @@ Teach me, Summarize and questions send your material to the AI you choose. The a
 
 ## Download
 
-[Download Listen Brother](https://github.com/cafinated/listen-brother/releases/latest/download/Listen-Brother.zip), unzip it and move it to Applications. You need an Apple silicon Mac with macOS 26 or later.
+[Download Listen Brother](https://github.com/cafinated/listen-brother/releases/latest/download/Listen-Brother.zip), unzip it and move it to Applications. It runs only from there, and a new version replaces the old one, so you never have two. You need an Apple silicon Mac with macOS 26 or later.
 
 Apple hasn't checked this app, so your Mac blocks it the first time. To open it anyway, try to open it once, then go to System Settings > Privacy & Security and press **Open Anyway**.
 
