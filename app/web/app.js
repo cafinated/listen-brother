@@ -6,7 +6,7 @@ const call = (op, args = {}) => webkit.messageHandlers.app.postMessage({ op, ...
 const say = e => String(e?.message || e);
 
 // What the user chose in Settings; settings.js draws the screen.
-const S = Object.assign({ ai: 'claude', model: { claude: 'opus', chatgpt: '' }, voice: 'kokoro', speaker: { kokoro: 'af_bella' }, reader: 'defuddle', hindi: '', added: [] }, JSON.parse(localStorage.settings || '{}'));   // added: { kind: ai|voice|reader, where: claude|chatgpt|local, address, model, speaker, name }
+const S = Object.assign({ ai: 'claude', model: { claude: 'opus', chatgpt: '' }, voice: 'kokoro', speaker: { kokoro: 'af_bella' }, reader: 'defuddle', eyes: 'apple', hindi: '', added: [] }, JSON.parse(localStorage.settings || '{}'));   // added: { kind: ai|voice|reader|eyes, where: claude|chatgpt|local, address, model, speaker, name }
 
 // ---- Look ----
 const setTheme = t => { root.dataset.theme = t; const other = t === 'dark' ? 'Light mode' : 'Dark mode'; $('tD').replaceChildren(ui(t === 'dark' ? 'sun' : 'moon')); $('tD').title = other; $('tD').ariaLabel = other; call('theme', { dark: t === 'dark' }) };
@@ -140,7 +140,7 @@ $('pform').onsubmit = async e => { e.preventDefault(); const name = $('pname').v
 async function takeInput(isMine) {
   const typed = $('input').value.trim(), { links, text, wish } = readInput(typed), found = [];
   const jobs = [...files.map(f => async () => ({ name: f.name, data: await base64(f) })), ...links.map(url => async () => ({ url })), ...(text ? [async () => ({ text })] : [])];
-  try { for (const j of jobs) { found.push(await call('open', { ...await j(), reader: readerChoice() })); if (!isMine()) throw new Error('Cancelled') } } catch (e) { await tidy(found.map(d => d.id)); throw e }
+  try { for (const j of jobs) { found.push(await call('open', { ...await j(), reader: readerChoice(), eyes: eyesChoice() })); if (!isMine()) throw new Error('Cancelled') } } catch (e) { await tidy(found.map(d => d.id)); throw e }
   if (project && found.length) { project.meta.docs.push(...found.map(saved)); await store('projects', project) }
   $('input').value = ''; setFiles([]); return { found, wish };
 }
@@ -510,7 +510,7 @@ async function readScreen() {
   let mine; try {
     const picture = await call('grab'); if (!picture) return;
     goHome(); project = null; mine = ++job; busy('Reading your screen…', 'Finding the words.');
-    const d = await call('open', { name: 'Screen, ' + new Date().toLocaleString('en', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), data: picture }); if (mine === job) make('reading', [d]);
+    const d = await call('open', { name: 'Screen, ' + new Date().toLocaleString('en', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), data: picture, eyes: eyesChoice() }); if (mine === job) make('reading', [d]);
   } catch (e) { if (!mine || mine === job) goHome(say(e)) }
 }
 $('grab').onclick = readScreen;

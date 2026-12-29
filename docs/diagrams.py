@@ -15,7 +15,7 @@ def words(c, x, y, t, kind=None, anchor='middle', weight=600): return f'<text x=
 def path(c):
     return ''.join([
         box(c, 10, 90, 232, 262, 'You give it', ['A link or a video', 'A PDF or a book', 'A photo or a scan', 'Part of your screen', 'Any text']),
-        box(c, 300, 90, 252, 262, 'It finds the text', ['Defuddle cleans pages', 'Apple reads pictures', 'You pick the', 'page reader'], 'mac'),
+        box(c, 300, 90, 252, 262, 'It finds the text', ['Defuddle cleans pages', 'Apple reads pictures', 'Or pick another', 'model for either'], 'mac'),
         box(c, 610, 10, 262, 200, 'Your AI teaches', ['Claude or ChatGPT', 'Ollama on your Mac', 'Any app that speaks', 'the OpenAI format'], 'ai'),
         box(c, 930, 90, 260, 262, 'Your voice speaks', ['Kokoro', 'Pocket', 'Paradee, with Hindi', 'Apple’s voices', 'Or add your own'], 'mac'),
         arrow(c, 'M246 221H290'), arrow(c, 'M556 150H600'), arrow(c, 'M876 150H920'), arrow(c, 'M556 296H920'),
@@ -29,7 +29,7 @@ def parts(c):
         box(c, 430, 10, 350, 232, 'The Mac side', ['app/Sources/TeachMe', 'Swift. Reads files and pages,', 'talks to the AI, speaks,', 'and saves your lessons', 'on your Mac.']),
         box(c, 850, 10, 340, 232, 'The prompts', ['prompts', 'Three plain text files:', 'teach, summarize, ask.', 'Change the words and you', 'change the teacher.']),
         arrow(c, 'M366 112H420'), arrow(c, 'M424 142H370'), arrow(c, 'M844 126H790'),
-        box(c, 10, 322, 350, 140, 'Page readers', ['Defuddle, Readability,', 'Apple text recognition'], 'mac'), box(c, 430, 322, 350, 140, 'AI', ['Claude, ChatGPT, Ollama,', 'or your own address'], 'ai'), box(c, 850, 322, 340, 140, 'Voices', ['Kokoro, Pocket, Paradee,', 'Apple, or your own address'], 'mac'),
+        box(c, 10, 322, 350, 140, 'Text readers', ['Apple, GLM-OCR, Defuddle,', 'or your own address'], 'mac'), box(c, 430, 322, 350, 140, 'AI', ['Claude, ChatGPT, Ollama,', 'or your own address'], 'ai'), box(c, 850, 322, 340, 140, 'Voices', ['Kokoro, Pocket, Paradee,', 'Apple, or your own address'], 'mac'),
         arrow(c, 'M605 246V312'), arrow(c, 'M605 280H185V312'), arrow(c, 'M605 280H1020V312')]), 1200, 472
 
 for name, draw, about in [('how-it-works', path, 'What happens between giving it something and hearing it'), ('parts', parts, 'The parts of the app and what each one uses')]:

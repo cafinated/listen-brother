@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4
+- Choose what reads the text in photos, scans and your screen. Apple's works best without a download, or use GLM-OCR, Gemma or any model that can see pictures
+- Cancel now also stops a long scan while it is being read
+
 ## 1.3, 29 December 2026
 - New simple blue look with a dark mode, a sidebar and a new player
 - A monkey with headphones as the logo

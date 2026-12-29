@@ -215,16 +215,44 @@ enum Local {
         return nil
     }
 
+    private static func reply(_ data: Data) -> [String: Any] { (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:] }
+    private static func sees(_ address: String, _ model: String) async throws -> Bool {
+        (reply(try await post(address, "/api/show", ["model": model]))["capabilities"] as? [String])?.contains("vision") == true
+    }
+
+    /// The words in a picture, as plain text. Empty when the model finds none.
+    static func read(_ jpeg: Data, _ address: String, _ model: String) async throws -> String {
+        guard let server = await models(address) else { throw Failure("I couldn't reach the model that reads pictures at \(address). Is it running? You can also go back to Apple in Settings, under Text in pictures.") }
+        // Models made only for reading text know their own short command and nothing else.
+        let ask = model.contains("glm-ocr") ? "Text Recognition:" : model.contains("deepseek-ocr") ? "Free OCR." : "Write out all the text in this picture, word for word, in the order a person would read it. Give only that text, with no comments. If there is no text, answer with nothing."
+        let picture = jpeg.base64EncodedString(), message: [String: Any]?
+        if server["ollama"] as? Bool == true {
+            guard try await sees(address, model) else { throw Failure("“\(model)” can't see pictures. Choose another model in Settings, under Text in pictures.") }
+            let data = try await post(address, "/api/chat", ["model": model, "messages": [["role": "user", "content": ask, "images": [picture]]], "stream": false, "options": ["num_ctx": 20480, "num_predict": 8000, "temperature": 0]])   // a limit, because small models can repeat themselves for ever
+            message = reply(data)["message"] as? [String: Any]
+        } else {
+            let content: [[String: Any]] = [["type": "image_url", "image_url": ["url": "data:image/jpeg;base64," + picture]], ["type": "text", "text": ask]]
+            let data = try await post(address, "/v1/chat/completions", ["model": model, "messages": [["role": "user", "content": content]], "max_tokens": 8000, "temperature": 0])
+            message = (reply(data)["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any]
+        }
+        guard let text = message?["content"] as? String else { throw Failure("The model that reads pictures gave an answer I don't understand. Try another one in Settings.") }
+        return plain(text)
+    }
+    /// These models often answer in Markdown or HTML tables, which would be read aloud as signs.
+    private static func plain(_ text: String) -> String {
+        text.replacing(#/(?m)^[ \t]*(?:```.*|[ \t:|\-]*-{3}[ \t:|\-]*)$/#, with: "").replacing(#/<\/(?:tr|p|div)>|<br\s*\/?>/#, with: "\n").replacing(#/<\/t[dh]>\s*(?=<t[dh])/#, with: ", ").replacing(#/<\/?[a-z][^<>]*>/#, with: "")
+            .replacing(#/(?m)^[ \t]*(?:#{1,6}[ \t]+|\|[ \t]*)|[ \t]*\|[ \t]*$/#, with: "").replacing(#/[ \t]*\|[ \t]*/#, with: ", ").replacing(#/\*\*|__/#, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     static func chat(_ address: String, _ model: String, _ prompt: String, _ pictures: [AI.Picture] = []) async throws -> String {
         guard let server = await models(address) else { throw Failure("I couldn't reach the model at \(address). Is it running?") }
-        func reply(_ data: Data) -> [String: Any] { (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:] }
         let text: String?
         if server["ollama"] as? Bool == true {
             // Ollama silently cuts text that is longer than its window, so ask for one that fits.
             let window = prompt.count / 3 + 6000
             guard window <= 65536 else { throw Failure("This is too long for a model on this Mac. Use a shorter part, or choose Claude or ChatGPT in Settings.") }
             var message: [String: Any] = ["role": "user", "content": prompt]
-            if !pictures.isEmpty, (reply(try await post(address, "/api/show", ["model": model]))["capabilities"] as? [String])?.contains("vision") == true {
+            if !pictures.isEmpty, try await sees(address, model) {
                 message["images"] = pictures.map { $0.jpeg.base64EncodedString() }
             }
             let data = try await post(address, "/api/chat", ["model": model, "messages": [message], "stream": false, "format": "json", "options": ["num_ctx": max(8192, window)]])

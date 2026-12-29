@@ -9,7 +9,7 @@ Thank you for looking. Small changes are very welcome, and so are first-timers.
 | Make the teacher better | `prompts/teach.md`, `prompts/summarize.md`, `prompts/ask.md` |
 | Add a language for lessons | `app/web/app.js` (search for `hinglish`) and the Language list in `app/web/index.html` |
 | Add a voice | `app/Sources/TeachMe/Voices.swift` |
-| Add another text recognition model for photos and the screen | `app/Sources/TeachMe/Source.swift`. Today there is only Apple's |
+| Suggest a model that reads text in pictures | `READS` in `app/web/settings.js`, and `Local.read` in `app/Sources/TeachMe/AI.swift` |
 | Add an AI | `app/Sources/TeachMe/AI.swift` |
 | Read a new kind of file | `app/Sources/TeachMe/Source.swift` and `Archive.swift` |
 | Add a kind of picture | `app/web/visuals.js` |
@@ -34,10 +34,14 @@ The logic test needs Node:
 node app/core.test.js
 ```
 
-The test inside the real app:
+The tests inside the real app:
 
 ```bash
 "Listen Brother.app/Contents/MacOS/TeachMe" --check js:app/flow.test.js
+```
+
+```bash
+node app/eyes.test.js
 ```
 
 ## Send it

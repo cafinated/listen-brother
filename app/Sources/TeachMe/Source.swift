@@ -51,7 +51,7 @@ final class Source {
         return Source(title: first.count > 80 ? String(first.prefix(77)) + "…" : first, text: text)
     }
 
-    static func file(_ name: String, _ data: Data) async throws -> Source {
+    static func file(_ name: String, _ data: Data, eyes: [String: Any] = [:]) async throws -> Source {
         let title = (name as NSString).deletingPathExtension
         let source: Source
         if data.starts(with: Data("PK".utf8)), let archive = try await Archive.open(data) {
@@ -61,11 +61,12 @@ final class Source {
             guard let pdf = PDFDocument(data: data), !pdf.isLocked else { throw Failure("This PDF is damaged or needs a password.") }
             var parts: [String] = []
             for i in 0..<pdf.pageCount {
+                try Task.checkCancellation()
                 guard let page = pdf.page(at: i) else { continue }
                 var text = lines(page)
                 if text.trimmingCharacters(in: .whitespacesAndNewlines).count < 20 {   // scanned page
                     let picture = page.thumbnail(of: fit(page.bounds(for: .cropBox).size, 2400), for: .cropBox)
-                    if let jpeg = jpeg(picture) { text = try await read(jpeg) }
+                    if let jpeg = jpeg(picture) { text = try await read(jpeg, eyes) }
                 }
                 parts.append(text)
             }
@@ -73,7 +74,7 @@ final class Source {
             source.original = data
         } else if let image = NSImage(data: data), let size = image.representations.first.map({ CGSize(width: $0.pixelsWide, height: $0.pixelsHigh) }), size.width > 0 {
             guard let big = jpeg(image, fit(size, 3000)), let small = jpeg(image, fit(size, 1600)) else { throw Failure("I couldn't open this picture.") }
-            source = Source(title: title, text: try await read(big), photo: small)
+            source = Source(title: title, text: try await read(big, eyes), photo: small)
         } else if let text = String(data: data, encoding: .utf8), !text.hasPrefix("{\\rtf") {
             source = Source(title: title, text: text)
         } else if let doc = try? NSAttributedString(data: data, options: [:], documentAttributes: nil) {   // Word, RTF
@@ -116,8 +117,10 @@ final class Source {
         return text
     }
 
-    private static func read(_ jpeg: Data) async throws -> String {
-        try await RecognizeDocumentsRequest().perform(on: jpeg).map(\.document.text.transcript).joined(separator: "\n\n")
+    /// The words in a picture, found by Apple's text recognition or by the model chosen in Settings.
+    private static func read(_ jpeg: Data, _ eyes: [String: Any]) async throws -> String {
+        if eyes["id"] as? String == "local" { return try await Local.read(jpeg, eyes["address"] as? String ?? "", eyes["model"] as? String ?? "") }
+        return try await RecognizeDocumentsRequest().perform(on: jpeg).map(\.document.text.transcript).joined(separator: "\n\n")
     }
     private static func fit(_ s: CGSize, _ longest: CGFloat) -> CGSize {
         let k = min(longest / max(s.width, s.height, 1), s.width > 1500 ? 1 : 4)

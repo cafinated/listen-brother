@@ -26,7 +26,7 @@ Custom. Transparent. Your own.
 
 | Custom | Transparent | Your own |
 |---|---|---|
-| Pick the AI, the voice and the page reader. Add models we never heard of. | Every line of code is open, and so is every [prompt](prompts) the AI gets. | Your plan or your own local model. Your lessons are saved on your Mac. MIT licence: change it, share it. |
+| Pick the AI, the voice, and what reads your pictures and pages. Add models we never heard of. | Every line of code is open, and so is every [prompt](prompts) the AI gets. | Your plan or your own local model. Your lessons are saved on your Mac. MIT licence: change it, share it. |
 
 ## Pick your own models
 
@@ -35,7 +35,7 @@ Save your AI credits. The AI only does the thinking. Finding the text and speaki
 | Job | What you can use | AI credits |
 |---|---|---|
 | **Speak** | Kokoro, Pocket, Paradee (with Hindi), Apple's voices, or a voice app of your own | None |
-| **Read photos, scans and your screen** | Apple's text recognition, built into your Mac | None |
+| **Read photos, scans and your screen** | Apple's text recognition, which works best without a download, or a model you choose, like GLM-OCR | None |
 | **Clean up web pages** | Defuddle, Readability, the whole page, or a local model | None |
 | **Teach, summarize and answer** with your plan | Claude or ChatGPT | Your plan |
 | **Teach, summarize and answer** on your Mac | A model on your Mac through Ollama, LM Studio or anything that speaks the OpenAI format | None |
@@ -86,7 +86,7 @@ It is about 2,000 lines of our own code: Swift, and plain HTML and JavaScript.
 
 | When | What is sent |
 |---|---|
-| Read aloud, any built-in voice, text in photos or on screen | Nothing |
+| Read aloud, any built-in voice, text in photos or on screen | Nothing, unless you add a model that runs on another computer |
 | Teach me, Summarize and questions | Your material, to the AI you chose. With a local model it stays on your Mac |
 | A link | The app opens the page, as a browser would |
 | A spoken question | Apple turns it into text, on your Mac when it can and otherwise on Apple's servers |
@@ -118,7 +118,7 @@ app/build.sh
 Listen Brother is young, and small enough to understand in an evening. You don't have to write code to help.
 
 - **Add a language or a voice.** Yours is probably missing.
-- **Bring another text recognition model** for photos and the screen. Today there is only Apple's.
+- **Try other models that read text** in photos and on the screen, and tell us which work well.
 - **Make the teacher better.** The prompts are plain text, so good teachers can help too.
 - **Try it and tell us** what broke or confused you. [Open an issue](https://github.com/cafinated/listen-brother/issues/new/choose).
 

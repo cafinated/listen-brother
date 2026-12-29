@@ -33,6 +33,7 @@ final class Bridge: NSObject, ObservableObject, WKScriptMessageHandlerWithReply,
     private let voices = Voices()
     private let ear = Ear()
     private var recording: Task<Void, Error>?
+    private var opening: Task<Source, Error>?
     @Published var mini = false
     private var fullFrame: NSRect?
 
@@ -63,7 +64,10 @@ final class Bridge: NSObject, ObservableObject, WKScriptMessageHandlerWithReply,
             return try ["teach", "summarize", "ask"].map { try String(contentsOf: webFile("\($0).md"), encoding: .utf8) }
         case "open":
             let s: Source
-            if let data = Data(base64Encoded: string("data")), !data.isEmpty { s = try await .file(string("name"), data) }
+            if let data = Data(base64Encoded: string("data")), !data.isEmpty {
+                let name = string("name"), eyes = options("eyes"), work = Task { try await Source.file(name, data, eyes: eyes) }
+                opening = work; s = try await work.value
+            }
             else if !string("url").isEmpty { s = try await .link(string("url"), reader: options("reader")) }
             else { s = .pasted(string("text"), title: string("title")) }
             return try s.save(link: string("url"))
@@ -88,6 +92,7 @@ final class Bridge: NSObject, ObservableObject, WKScriptMessageHandlerWithReply,
         case "delete":
             try Store.delete(string("kind"), string("id")); return true
         case "cancel":
+            if string("session").isEmpty { opening?.cancel() }   // a model can need minutes for a long scan
             ai.cancel(string("session")); return true
         case "voices":
             return Voices.list()

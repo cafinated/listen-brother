@@ -1,14 +1,16 @@
-// ---- Settings: which AI, voice and page reader to use. Kept in localStorage; Swift reports what is connected and installed. ----
+// ---- Settings: which AI, voice, picture reader and page reader to use. Kept in localStorage; Swift reports what is connected and installed. ----
 const OLLAMA = 'http://localhost:11434';
 const keep = () => localStorage.settings = JSON.stringify(S);
 const SUGGESTED = [{ model: 'gemma4:e2b-it-qat', name: 'Gemma 4 small', bytes: 4.3e9 }, { model: 'gemma4:e4b-it-qat', name: 'Gemma 4 medium', bytes: 6.1e9 }].map(m => ({ ...m, where: 'local', address: OLLAMA }));
 const keyOf = m => m.address + ' ' + m.model;   // a model on this Mac is chosen by its address and name
-const locals = kind => [...(kind === 'reader' ? SUGGESTED.slice(0, 1) : SUGGESTED), ...S.added.filter(a => a.kind === kind && a.where === 'local')];
+const READS = { model: 'glm-ocr:q8_0', name: 'GLM-OCR', bytes: 1.8e9, where: 'local', address: OLLAMA };   // made only for reading text in pictures
+const locals = kind => [...({ reader: SUGGESTED.slice(0, 1), eyes: [READS, SUGGESTED[0]] }[kind] || SUGGESTED), ...S.added.filter(a => a.kind === kind && a.where === 'local')];
 const chosen = (kind, id) => locals(kind).find(m => keyOf(m) === id);
 
 const aiChoice = () => { const m = chosen('ai', S.ai); return m ? { id: 'local', address: m.address, model: m.model } : { id: S.ai, model: S.model[S.ai] || '' } };
 const aiName = () => ({ claude: 'Claude', chatgpt: 'ChatGPT' })[S.ai] || chosen('ai', S.ai)?.name || 'The AI';
-const readerChoice = () => { const m = chosen('reader', S.reader); return m ? { id: 'local', address: m.address, model: m.model } : { id: S.reader } };
+const modelOr = (kind, id) => { const m = chosen(kind, id); return m ? { id: 'local', address: m.address, model: m.model } : { id } };
+const readerChoice = () => modelOr('reader', S.reader), eyesChoice = () => modelOr('eyes', S.eyes);
 function voiceChoice(id = S.voice) { const v = S.added.find(a => a.kind === 'voice' && keyOf(a) === id); return v ? { engine: 'added', address: v.address, model: v.model, speaker: v.speaker } : { engine: id, speaker: S.speaker[id] || '' } }
 
 // The voices Swift can speak with. Hindi and Hinglish need a Hindi one; a conversation needs a second one that sounds different.
@@ -54,7 +56,7 @@ function localRow(m, kind, about) {
   const server = seen.servers[m.address], size = server?.models[m.model] ?? server?.models[m.model + ':latest'], here = size !== undefined, mine = S.added.includes(m), id = keyOf(m);
   return { id, name: m.name, about, size: gb(size || m.bytes), usable: here, good: here, state: here ? 'Installed' : !server && m.address !== OLLAMA ? 'Not answering' : 'Not installed',
     action: here ? null : server?.ollama ? ['Install', () => work(id, 'Starting…', () => call('install', { key: id, address: m.address, model: m.model }))] : m.address === OLLAMA ? ['Get Ollama', () => call('website', { id: 'ollama' })] : null,
-    remove: mine && (() => { S.added = S.added.filter(a => a !== m); if (S[kind] === id) S[kind] = { ai: 'claude', reader: 'defuddle' }[kind]; keep(); drawSettings() }) };
+    remove: mine && (() => { S.added = S.added.filter(a => a !== m); if (S[kind] === id) S[kind] = { ai: 'claude', reader: 'defuddle', eyes: 'apple' }[kind]; keep(); drawSettings() }) };
 }
 function cloudRow(id, name, about, app, models) {
   const s = seen[id], mine = S.added.filter(a => a.kind === 'ai' && a.where === id);
@@ -74,7 +76,7 @@ async function tryVoice(id, b) {
 
 function drawSettings() {
   const first = !$('welcome').hidden; if (!seen || $('settings').hidden && !first) return;
-  const [A, V, R] = ['AI', 'Voice', 'Reader'].map(i => { for (const box of ['set', 'w']) $(box + i)?.replaceChildren(); return $((first ? 'w' : 'set') + i) });
+  const [A, V, E, R] = ['AI', 'Voice', 'Eyes', 'Reader'].map(i => { for (const box of ['set', 'w']) $(box + i)?.replaceChildren(); return $((first ? 'w' : 'set') + i) });
   option(A, 'ai', cloudRow('claude', 'Claude', 'Makes the best lessons and pictures. Uses your own Claude plan.', 'Claude Code', [{ id: 'opus', name: 'Opus, best' }, { id: 'sonnet', name: 'Sonnet, faster' }, { id: 'haiku', name: 'Haiku, quickest' }]));
   option(A, 'ai', cloudRow('chatgpt', 'ChatGPT', 'Uses your own ChatGPT plan.', 'ChatGPT app', [{ id: '', name: 'Automatic' }, ...(seen.chatgpt.models || [])]));
   if (!first) locals('ai').forEach(m => option(A, 'ai', localRow(m, 'ai', 'Runs on this Mac, free and private. Much simpler lessons.')));
@@ -85,6 +87,8 @@ function drawSettings() {
   for (const v of S.added.filter(a => a.kind === 'voice')) { const on = !!seen.servers[v.address], id = keyOf(v); option(V, 'voice', { id, name: v.name, about: v.address, usable: on, good: on, state: on ? 'Ready' : 'Not answering', extra: e => { const b = button('Hear it', () => tryVoice(id, b), e) }, remove: () => { S.added = S.added.filter(a => a !== v); if (S.voice === id) S.voice = 'kokoro'; keep(); drawSettings() } }) }
   if (first) return;
   const hindi = hindiVoices(), h = $('setHindi'); h.replaceChildren(); el('span', 'Voice for Hindi and Hinglish', h); if (hindi.length) dropdown(hindi, S.hindi || hindi[0].id, v => { S.hindi = v; keep() }, 'Hindi voice', h); else el('span', 'Install Paradee to get one.', h).className = 'hint';
+  option(E, 'eyes', { id: 'apple', name: 'Apple', about: 'Works best without a download. Quick, and part of your Mac.', usable: true, good: true, state: 'Built in' });
+  locals('eyes').forEach(m => option(E, 'eyes', localRow(m, 'eyes', m === READS ? 'Made for reading text, tables and formulas. Slower than Apple.' : m === SUGGESTED[0] ? 'Can also teach, so one download does both. Slower than Apple.' : 'Runs where you told it to. It must be able to see pictures.')));
   option(R, 'reader', { id: 'defuddle', name: 'Defuddle', about: 'Quick, and keeps the most text. Good for almost every page.', size: 'under 1 MB', usable: true, good: true, state: 'Built in' });
   option(R, 'reader', { id: 'readability', name: 'Readability', about: "Firefox's reader view. Stricter: try it when a page still has clutter.", size: 'under 1 MB', usable: true, good: true, state: 'Built in' });
 option(R, 'reader', { id: 'page', name: 'Whole page', about: 'Keeps everything, clutter too. Use it when part of an article is missing.', usable: true, good: true, state: 'Built in' });
