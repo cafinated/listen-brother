@@ -6,6 +6,7 @@ swift build -c release
 BIN=$(swift build -c release --show-bin-path); APP="../Listen Brother.app"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/web"
 cp "$BIN/TeachMe" "$APP/Contents/MacOS/"
+strip -S "$APP/Contents/MacOS/TeachMe"  # the debug table names folders on the Mac that built it
 cp -R "$BIN"/*.bundle "$APP/Contents/Resources/"
 cp AppIcon.icns "$APP/Contents/Resources/"
 # The app carries the licences of the code inside it.
