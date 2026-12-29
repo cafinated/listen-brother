@@ -16,9 +16,9 @@ Custom. Transparent. Your own.
 [![MIT licence](https://img.shields.io/github/license/cafinated/listen-brother?color=0b63e5)](LICENSE)
 [![Help welcome](https://img.shields.io/badge/help-welcome-1b7f45)](CONTRIBUTING.md)
 
-<a href="docs/listen-brother.mp4"><img src="docs/preview.gif" width="820" alt="Parts of the film: choosing the AI and the voice in Settings"></a>
+<a href="https://cafinated.github.io/listen-brother/#film"><img src="docs/preview.gif" width="820" alt="Parts of the film: choosing the AI and the voice in Settings"></a>
 
-**[Watch the film with sound](docs/listen-brother.mp4)** (57 seconds, spoken by the app's own voices)
+**[Watch the film with sound](https://cafinated.github.io/listen-brother/#film)** (57 seconds, spoken by the app's own voices)
 
 </div>
 
@@ -37,8 +37,8 @@ Save your AI credits. The AI only does the thinking. Finding the text and speaki
 | **Speak** | Kokoro, Pocket, Paradee (with Hindi), Apple's voices, or a voice app of your own | None |
 | **Read photos, scans and your screen** | Apple's text recognition, built into your Mac | None |
 | **Clean up web pages** | Defuddle, Readability, the whole page, or a local model | None |
-| **Teach, summarize and answer** | Claude or ChatGPT on your own plan | Your plan |
-| | A model on your Mac through Ollama, LM Studio or anything that speaks the OpenAI format | None |
+| **Teach, summarize and answer** with your plan | Claude or ChatGPT | Your plan |
+| **Teach, summarize and answer** on your Mac | A model on your Mac through Ollama, LM Studio or anything that speaks the OpenAI format | None |
 
 **Read aloud** never uses an AI. With a local model, **Teach me** and **Summarize** are free too. Small local models make simpler lessons.
 
