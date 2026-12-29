@@ -2,15 +2,19 @@
 const bella = 'af_bella', michael = 'am_michael', out = {};
 for (const [name, speaker, text] of [
   ['pages', bella, 'Forty pages to read. Again.'],
-  ['give', bella, "Hi, I'm Bella. Give it to me instead. A link, a PDF, a photo, or a whole book."],
-  ['teach', bella, "I'll read it to you, or teach it step by step, with pictures."],
+  ['give', bella, 'Give it to Listen Brother instead. A link, a PDF, a photo, or a whole book.'],
+  ['modes', bella, 'Then choose how you want to listen.'],
+  ['read', bella, 'Read aloud reads you every word, and lights up each sentence as it goes.'],
+  ['sum', bella, 'Short on time? Say how many minutes you have, and Summarize tells you only what matters.'],
+  ['teach', bella, 'And Teach me explains it like a good teacher. Step by step, with pictures.'],
   ['lesson', bella, 'Both shops sell the same coffee. One charges six times more.'],
-  ['theme', bella, "But here's the best part. It's custom. It's transparent. And it's your own."],
-  ['ai', bella, 'Pick the AI that teaches you. Claude, ChatGPT, or a free model on your own Mac.'],
-  ['voice', bella, 'Pick the voice, too. You can even replace me.'],
-  ['michael', michael, "Hi, I'm Michael. We voices run on your Mac. So does reading text off your screen. That uses no AI credits at all."],
-  ['code', michael, 'Nothing is hidden. Every line of code is open, and so is every prompt.'],
-  ['help', bella, 'So make it yours. Add a voice. Add a language. Fix something small. Come build it with us.'],
+  ['why', bella, 'So what are people paying for? Everything around the cup.'],
+  ['ask', bella, "Didn't get it? Just ask, and it explains it another way."],
+  ['quiz', bella, 'Then a quick quiz, and one page of notes to keep.'],
+  ['screen', bella, 'See something on your screen? Drag over it, and listen.'],
+  ['models', bella, 'You choose the AI, and you choose the voice.'],
+  ['michael', michael, 'Like mine. Some even run free, right on your Mac.'],
+  ['open', bella, "And it's all transparent and open source. So come build it with us."],
   ['end', bella, 'Listen Brother. Stop reading. Start listening.'],
 ]) out[name] = await call('say', { text, voice: { engine: 'kokoro', speaker } });
 return 'JSON' + JSON.stringify(out);

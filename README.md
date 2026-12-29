@@ -16,9 +16,9 @@ Custom. Transparent. Your own.
 [![MIT licence](https://img.shields.io/github/license/cafinated/listen-brother?color=0b63e5)](LICENSE)
 [![Help welcome](https://img.shields.io/badge/help-welcome-1b7f45)](CONTRIBUTING.md)
 
-<a href="https://cafinated.github.io/listen-brother/#film"><img src="docs/preview.gif" width="820" alt="Parts of the film: choosing the AI and the voice in Settings"></a>
+<a href="https://cafinated.github.io/listen-brother/#film"><img src="docs/preview.gif" width="820" alt="Parts of the film: Read aloud, Summarize and Teach me in the app"></a>
 
-**[Watch the film with sound](https://cafinated.github.io/listen-brother/#film)** (57 seconds, spoken by the app's own voices)
+**[Watch the film with sound](https://cafinated.github.io/listen-brother/#film)** (65 seconds, spoken by the app's own voices)
 
 </div>
 

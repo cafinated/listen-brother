@@ -2,7 +2,7 @@
 <!-- Everything on screen is a function of the time, set by seek(t). film.swift asks for one frame after another. The words and when they are said: narration.js and make.sh. -->
 <style>
 *{box-sizing:border-box}body{margin:0;width:1920px;height:1080px;overflow:hidden;font-family:-apple-system,system-ui,sans-serif;color:#16181d}
-.g{position:absolute;inset:0}#g0{background:#dce2ea}#g1{background:#0b63e5}#g2{background:#d5e5ff}#g3{background:#0b63e5}#g4{background:#d5e5ff}#g5{background:#d3f0de}#g6{background:#0b0d10}#g7{background:#d3f0de}#g8{background:#0b63e5}
+.g{position:absolute;inset:0}
 .h{position:absolute;left:0;right:0;top:44px;height:104px;overflow:hidden;text-align:center;font-weight:700;font-size:74px;line-height:104px;letter-spacing:-.025em;white-space:nowrap}.h span{display:block}.w{color:#fff}
 #big{position:absolute;left:110px;top:300px;width:900px;font-weight:750;font-size:190px;line-height:.98;letter-spacing:-.045em}#big div{overflow:hidden;padding-bottom:18px;margin-bottom:-18px}#big span{display:block}
 .sheet{position:absolute;left:1000px;top:110px;width:700px;height:910px;background:#fff;box-shadow:0 14px 40px rgb(20 30 50/.22);padding:54px 58px;font:15.5px/1.62 "New York",ui-serif,serif;color:#2b2f38;overflow:hidden;transform-origin:50% 50%}.sheet h3{font-size:24px;margin:0 0 14px}.sheet p{margin:0 0 12px;text-align:justify}
@@ -11,21 +11,20 @@
 #cur{position:absolute;left:0;top:0;width:74px;height:74px;transform-origin:14px 8px;filter:drop-shadow(0 5px 8px rgb(0 0 0/.35))}
 #code{position:absolute;left:760px;top:0;width:1160px;height:1080px;overflow:hidden;background:#0b0d10}#code pre{margin:0;padding:40px 50px;font:21px/1.62 ui-monospace,Menlo,monospace;color:#a9c7ff;white-space:pre}
 .t{position:absolute;font-weight:750;letter-spacing:-.04em;line-height:1.08;white-space:nowrap}.t div{overflow:hidden;padding-bottom:.12em;margin-bottom:-.04em}.t span{display:block}
-#theme{left:150px;top:170px;font-size:236px;color:#fff}#open1,#open2,#open3{left:100px;top:370px;font-size:124px;color:#fff}#help{left:120px;top:170px;font-size:122px}#help div:last-child{color:#0a56c9}
+#open1{left:100px;top:400px;font-size:100px;color:#fff}#help{left:120px;top:330px;font-size:190px}
 #ape{position:absolute;left:1180px;top:330px;width:760px;height:760px}#page{position:absolute;left:300px;top:150px;width:1320px;height:1000px;background:#fff;box-shadow:0 20px 60px rgb(20 30 50/.25);padding:70px 90px;font:31px/1.6 "New York",ui-serif,serif;color:#2b2f38}#page h3{font-size:48px;margin:0 0 26px}#page p{margin:0 0 26px}
 #pick{position:absolute;background:rgb(11 99 229/.16);border:3px solid #0b63e5}
 #end{position:absolute;inset:0;color:#fff;text-align:center}#end svg{position:absolute;left:760px;top:150px;width:400px;height:400px}#end .n{position:absolute;left:0;right:0;top:582px;height:150px;overflow:hidden;font-weight:750;font-size:130px;line-height:150px;letter-spacing:-.04em}#end .n span,#end .s span{display:block}#end .s{position:absolute;left:0;right:0;top:748px;height:80px;overflow:hidden;font-size:56px;line-height:80px;font-weight:550}#end .u{position:absolute;left:0;right:0;top:880px;font-size:38px;line-height:1.6;font-weight:550}
 </style>
-<div class="g" id="g0"></div><div id="big"><div><span>Forty</span></div><div><span>pages.</span></div><div><span>Again.</span></div></div>
-<div class="g" id="g1"></div><div class="g" id="g2"></div><div class="g" id="g3"></div><div class="g" id="g4"></div><div class="g" id="g5"></div><div class="g" id="g6"></div>
+<div class="g" style="background:#dce2ea"></div><div id="big"><div><span>Forty</span></div><div><span>pages.</span></div><div><span>Again.</span></div></div>
+<div class="g" id="grounds"></div>
 <div id="heads"></div>
 <div id="win"><div id="cam"><iframe id="app" src="../../app/web/index.html"></iframe><div class="dots"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div></div></div>
 <div id="sheets"></div>
-<div id="page"></div><div id="pick"></div><div class="t" id="theme"><div><span>Custom.</span></div><div><span>Transparent.</span></div><div><span>Your own.</span></div></div>
-<div id="code"><pre></pre><pre></pre></div><div class="t" id="open1"><div><span>Nothing</span></div><div><span>is hidden.</span></div></div><div class="t" id="open2"><div><span>Every line</span></div><div><span>of code.</span></div></div><div class="t" id="open3"><div><span>Every</span></div><div><span>prompt.</span></div></div>
-<svg id="cur" viewBox="0 0 24 24"><path d="M5 2.5v17l4.3-4.1 2.7 6.3 2.9-1.2-2.7-6.2h6z" fill="#111" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>
-<div class="g" id="g7"></div><svg id="ape" viewBox="0 0 160 160"></svg><div class="t" id="help"><div><span>Make it yours.</span></div><div><span>Add a voice.</span></div><div><span>Add a language.</span></div><div><span>Fix something small.</span></div><div><span>Come build it with us.</span></div></div>
-<div class="g" id="g8"></div><div id="end"><svg viewBox="0 0 160 160"></svg><div class="n"><span>Listen Brother</span></div><div class="s"><span id="s1">Stop reading. Start listening.</span></div><div class="u">Custom. Transparent. Your own.<br>github.com/cafinated/listen-brother</div></div>
+<div id="page"></div><div id="pick"></div><div id="code"><pre></pre></div><svg id="cur" viewBox="0 0 24 24"><path d="M5 2.5v17l4.3-4.1 2.7 6.3 2.9-1.2-2.7-6.2h6z" fill="#111" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>
+<div class="t" id="open1"><div><span>Transparent.</span></div><div><span>Open source.</span></div></div>
+<div class="g" id="g7" style="background:#d3f0de"></div><svg id="ape" viewBox="0 0 160 160"></svg><div class="t" id="help"><div><span>Come build</span></div><div><span>it with us.</span></div></div>
+<div class="g" id="g8" style="background:#0b63e5"></div><div id="end"><svg viewBox="0 0 160 160"></svg><div class="n"><span>Listen Brother</span></div><div class="s"><span id="s1">Stop reading. Start listening.</span></div><div class="u">Free and open source.<br>github.com/cafinated/listen-brother</div></div>
 <script>
 const $ = id => document.getElementById(id), clamp = x => Math.max(0, Math.min(1, x)), mix = (a, b, x) => a + (b - a) * x;
 const out = x => 1 - (1 - x) ** 4, both = x => x < .5 ? 8 * x ** 4 : 1 - (-2 * x + 2) ** 4 / 2, spring = x => x >= 1 ? 1 : 1 - Math.exp(-6 * x) * Math.cos(9 * x);
@@ -34,18 +33,28 @@ const go = (t, at, long, ease = out) => ease(clamp((t - at) / long));
 function along(t, keys, ease = both) { let v = keys[0][1]; for (const [at, to, long = .6] of keys.slice(1)) { if (t < at) break; const x = go(t, at, long, ease); v = Array.isArray(to) ? to.map((n, i) => mix(v[i], n, x)) : mix(v, to, x) } return v }
 
 // ---- What is said, and when (the same numbers are in make.sh) ----
-const HEADS = [[3.95, 6.3, "Hi, I’m Bella.", 1], [6.3, 10.2, 'A link, a PDF, a photo, a whole book.', 1], [10.45, 18.7, 'It reads to you, or teaches you.'], [22.75, 27.85, 'Pick your AI. Even a free one on your Mac.'], [27.85, 32.4, 'Pick your voice.'], [32.4, 37.1, 'Voice and screen text run on your Mac.'], [37.1, 39.45, 'No AI credits used.']];
+const HEADS = [[3.7, 8.7, 'Give it anything.', 1], [8.8, 11.6, 'Choose how you listen.', 1], [11.8, 16.2, 'Read aloud: every word.'], [16.95, 22.3, 'Summarize: only what matters.'], [22.95, 34.95, 'Teach me: step by step, with pictures.'], [35.6, 39.35, 'Didn’t get it? Just ask.', 1], [39.55, 43, 'A quiz, then one page of notes.'], [43.4, 47.6, 'Anything on your screen, too.', 1], [48, 54.3, 'Your choice of AI and voice.']];
+// The colour behind changes from the place that caused it: time, colour, and that place.
+const BLUE = '#0b63e5', MINT = '#d3f0de', SAND = '#ffe6ae', PALE = '#d5e5ff', GROUNDS = [[3.25, BLUE, 1350, 565], [11.75, MINT, 1290, 480], [16.95, SAND, 960, 560], [22.95, PALE, 760, 560], [35.2, BLUE, 1560, 1010], [39.55, MINT, 960, 220], [43.1, BLUE, 960, 1080], [47.6, PALE, 960, 1080], [54.35, '#0b0d10', 1920, 540]];
+$('grounds').append(...GROUNDS.map(([, colour]) => { const g = document.createElement('div'); g.className = 'g'; g.style.background = colour; return g }));
 HEADS.forEach(([, , text, white]) => { const h = document.createElement('div'), s = document.createElement('span'); h.className = 'h' + (white ? ' w' : ''); s.textContent = text; h.append(s); $('heads').append(h) });
 
 const LINK = 'https://en.wikipedia.org/wiki/Pricing', FILES = ['Reading 4.pdf', 'Lecture slides.pdf', 'whiteboard.jpg', 'Principles of Marketing.epub'];
+const ASK = 'But why would I pay more for the same cup?', READ = 'A price is more than a number. It tells people what to expect. A low price can feel like a bargain. It can also feel like a warning. So buyers look around for help. They compare it with the last price they paid. They compare it with the thing beside it.\n\nThat is why the shop matters so much. A quiet room makes a coffee feel special. A plastic chair makes the same coffee feel ordinary. Nothing about the coffee has changed.\n\nThe next section looks at discounts. They work well the first time. After that, people wait for the next one.';
 // Things that happen once, in order.
-const EVENTS = [[5.85, f => f.files(FILES.slice(0, 1))], [7.2, f => f.files(FILES.slice(0, 2))], [7.65, f => f.files(FILES.slice(0, 3))], [8.15, f => f.files(FILES)], [10.2, f => f.busy()], [11.05, f => f.teach()], [15.6, f => f.beat(1)],
-  [19.4, f => f.settings()], [25.45, f => f.ai(1)], [26.55, f => f.ai(2)], [30.65, f => f.voice('am_michael')], [35.2, f => f.read(PARAS[1])]];
+const EVENTS = [[5.1, f => f.files(FILES.slice(0, 1))], [6.45, f => f.files(FILES.slice(0, 2))], [7.1, f => f.files(FILES.slice(0, 3))], [7.85, f => f.files(FILES)], [11, f => f.mode('reading')], [11.8, f => f.read(READ)],
+  [16.3, f => f.home()], [17.05, f => f.mode('summarize')], [17.65, f => f.time(true)], [19.05, f => f.time(false)], [19.45, f => f.summarize()],
+  [22.4, f => f.home()], [23, f => f.mode('teach')], [23.85, f => f.busy()], [25.1, f => f.teach()], [29.46, f => f.beat(1)], [31.4, f => f.beat(2)], [33.34, f => f.beat(3)],
+  [35.4, f => f.ask()], [37.1, f => f.send()], [39.6, f => f.quiz()], [40.6, f => f.right()], [41.2, f => f.notes()], [45.95, f => f.read(PARAS[1])], [47.95, f => f.settings()], [50.5, f => f.voice('am_michael')]];
+const BEATS = [[27.3, 29.46], [29.46, 31.4], [31.4, 33.34], [33.34, 35.3], [37.3, 39.5], [46.4, 47.9]];
 // Where the pointer goes: time, what it goes to in the app, and where on it. A click presses it.
-const POINT = [[9.2, '#start', .5, .55, .85], [11.1, '#play', 4, 2.2, .7], [23.6, '#setAI .opt-row:nth-child(1) b', .5, .6, .9], [24.95, '#setAI .opt-row:nth-child(2) input', .5, .5, .45], [25.85, '#setAI .opt-row:nth-child(3) input', .5, .5, .6], [28.9, '#setVoice select', .6, .5, .9]];
-const CLICKS = [10.17, 25.42, 26.52, 30.62];
-// The camera inside the window: middle of the view in app points, and how close.
-const CAMERA = [[0, [600, 340, 1.31]], [5.9, [700, 215, 1.95], .7], [10.25, [600, 340, 1.31], .5], [19.4, [600, 340, 1.31], .1], [23.1, [716, 300, 1.72], .7], [28.6, [716, 260, 1.95], .6], [35, [600, 190, 2], .1]];
+const POINT = [[8.5, '#m-teach', .5, .6, .6], [9.5, '#m-summarize', .5, .6, .4], [10.2, '#m-reading', .5, .6, .4], [11.15, '#start', .5, .55, .45], [12, '#play', 5, 2.4, .7],
+  [15.6, '#tNew', .5, .55, .6], [16.5, '#m-summarize', .5, .6, .45], [17.15, '#timeB', .5, .55, .4], [17.72, '#time0', .02, .5, .22], [17.98, '#time0', .4, .5, .9], [18.98, '#start', .5, .55, .36], [19.8, '#play', 5, 2.4, .7],
+  [21.75, '#tNew', .5, .55, .55], [22.48, '#m-teach', .5, .6, .42], [23.3, '#start', .5, .55, .45], [24, '#play', 5, 2.4, .6], [34.75, '#askB', .5, .55, .55], [36.55, '#send', .5, .55, .45], [37.4, '#send', 1.6, 3.2, .6],
+  [39.05, '#tQ', .5, .6, .45], [39.85, '#quiz .opt.right,#quiz .opt', .3, .5, .6], [40.75, '#tN', .5, .6, .36], [41.6, '#tN', 5, 6, .6], [49.6, '#setVoice select', .6, .5, .7]];
+const CLICKS = [10.97, 11.72, 16.27, 17.02, 17.6, 19.41, 22.37, 22.97, 23.82, 35.36, 37.06, 39.56, 40.56, 41.16, 50.46], VISIBLE = [[8.5, 13.4], [15.6, 20.9], [21.75, 25], [34.75, 38.6], [39.05, 42.6], [49.6, 54.3]];
+// The camera inside the window: middle of the view in app points, and how close. Mostly the whole window.
+const CAMERA = [[0, [600, 340, 1.31]], [5.3, [700, 215, 1.8], .6], [11.8, [600, 340, 1.31], .5], [12.4, [600, 240, 1.62], .8], [15.4, [600, 340, 1.31], .5], [16.45, [700, 215, 1.8], .5], [17.5, [700, 300, 1.8], .4], [19.45, [524, 297, 1.5], .45], [22.42, [700, 215, 1.8], .45], [23.85, [600, 340, 1.31], .45], [35.5, [600, 210, 1.6], .5], [37.4, [600, 340, 1.31], .6], [39.7, [600, 280, 1.5], .5], [41.2, [600, 340, 1.31], .5], [45.95, [600, 210, 1.7], .1], [47.9, [716, 300, 1.6], .1]];
 
 let app, film, done = 0, spots = {};
 const PARAS = ['Pricing is one of the few decisions in marketing that brings money in; almost every other decision spends it. For that reason managers return to it more often than to any other part of the plan.', 'Early studies treated price as a simple signal of cost. Later work showed that buyers rarely know the cost of anything, and compare a price with whatever they paid last time, or with the item beside it on the shelf.', 'A reference price is the amount a buyer expects to pay. It is shaped by memory, by advertising, by the shop itself and by the company of other products, and it moves slowly even when prices move fast.', 'It follows that the same product can be judged cheap in one place and expensive in another, although nothing about the product has changed. The surroundings carry a large part of the judgement.', 'Discounts work in the short term, yet repeated discounts lower the reference price, and the full price then feels like a penalty. Several of the cases in this chapter turn on exactly this problem.', 'The final section returns to the question of fairness, which buyers feel strongly and firms often underestimate, and asks how a price rise can be explained without losing trust.'];
@@ -56,7 +65,7 @@ for (let i = 0; i < 13; i++) { const s = document.createElement('div'); s.classN
 const opened = (async () => {
   await new Promise(r => $('app').contentDocument?.readyState === 'complete' && $('app').contentWindow.film ? r() : $('app').onload = r);
   app = $('app').contentWindow; film = app.film; await film.ready();
-  const read = path => fetch('../../' + path).then(r => r.text()), code = $('code').children; code[0].textContent = await read('app/web/core.js'); code[1].textContent = await read('prompts/teach.md'); code[1].style.whiteSpace = 'pre-wrap';
+  const read = path => fetch('../../' + path).then(r => r.text()), code = $('code').children; code[0].textContent = await read('app/web/core.js');
   const logo = (await read('logos/listen-brother.svg')).replace(/^<svg[^>]*>|<\/svg>\s*$/g, ''); document.querySelector('#end svg').innerHTML = $('ape').innerHTML = logo; $('ape').querySelector('rect').remove();
   $('page').innerHTML = `<h3>${TITLES[1]}</h3>` + [1, 2, 3, 4].map(i => `<p>${PARAS[i]}</p>`).join('');
   await document.fonts.ready;
@@ -65,55 +74,53 @@ const born = new WeakMap();
 /// The app's own movements follow the film's time, not the clock on the wall.
 function hold(t) { for (const a of app.document.getAnimations()) { if (!born.has(a)) { born.set(a, t); a.pause() } const at = (t - born.get(a)) * 1000, end = a.effect.getComputedTiming().endTime; if (at >= end) a.finish(); else a.currentTime = at } }
 function spot(sel, x, y) { const e = app.document.querySelector(sel), r = e?.getBoundingClientRect(); if (r?.width) spots[sel] = r; const b = spots[sel]; return b ? [b.left + b.width * x, b.top + b.height * y] : [1300, 800] }
-const wipe = (id, t, at, x, y, long = .55) => { const p = go(t, at, long, both); $(id).style.clipPath = p >= 1 ? 'none' : `circle(${p * 2250}px at ${x}px ${y}px)`; $(id).style.visibility = p ? '' : 'hidden' };
+const wipe = (e, t, at, x, y, long = .55) => { const p = go(t, at, long, both); e.style.clipPath = p >= 1 ? 'none' : `circle(${p * 2250}px at ${x}px ${y}px)`; e.style.visibility = p ? '' : 'hidden' };
 const rise = (e, t, from, to = 1e9) => { e.style.transform = `translateY(${mix(108, 0, go(t, from, .4)) - 108 * go(t, to - .22, .22, x => x ** 3)}%)`; e.parentNode.style.visibility = t < from || t >= to ? 'hidden' : '' };
 
 async function seek(t) {
   while (done < EVENTS.length && EVENTS[done][0] <= t) { const [at, act] = EVENTS[done++]; await act(film); await new Promise(r => setTimeout(r, 40)); hold(at) }
-  film.type(t < 6.5 || t > 10.2 ? '' : LINK.slice(0, Math.ceil(LINK.length * clamp((t - 6.5) / .55))));
-  if (t > 11.05 && t < 18) film.spoken(t - (t < 15.6 ? 13.5 : 15.65)); if (t > 19.4 && t < 35.1) film.scroll(go(t, 27.9, .8, both)); if (t > 35.2) film.spoken(t - 36);
+  film.type(t < 5.72 ? '' : LINK.slice(0, Math.ceil(LINK.length * clamp((t - 5.72) / .5))));
+  if (t > 17.65 && t < 19.05) film.slide(mix(0, 2, go(t, 17.98, .9, both)));
+  if (t > 35.5 && t < 37.1) film.question(ASK.slice(0, Math.ceil(ASK.length * clamp((t - 35.75) / 1))));
+  if (t > 11.8 && t < 16.3) film.reads(Math.max(0, t - 12.2) * 2.6); if (t > 19.45 && t < 22.4) film.reads(Math.max(0, t - 19.8) * 3);
+  const beat = BEATS.find(([a, b]) => t >= a && t < b); if (beat) film.spoken(t - beat[0]);
+  if (t > 47.95 && t < 54.6) film.scroll(go(t, 49.05, .5, both));
 
   // Forty pages, which become one small file in the app.
-  const fly = go(t, 5.15, .7, both), small = go(t, 3.35, .6, both);
+  const fly = go(t, 4.4, .7, both), small = go(t, 3.2, .6, both);
   [...$('sheets').children].forEach((s, i) => {
     const turn = ((i * 37) % 13 - 6) * .9, p = LAND[i] < 0 ? 1 : go(t, LAND[i], .2, x => x ** 2), dx = ((i * 53) % 17 - 8) * 5;
     const x = mix(mix(dx, 330 + dx * .25, small), -575, fly), y = mix(mix(mix(-1150, ((i * 29) % 11 - 5) * 5, p), -478, small), -5, fly), k = mix(mix(1, .2, small), .02, fly);
-    s.style.transform = `translate(${x}px,${y}px) rotate(${mix(turn, turn * 1.6, small)}deg) scale(${k})`; s.style.visibility = p === 0 || t >= 5.85 ? 'hidden' : '';
+    s.style.transform = `translate(${x}px,${y}px) rotate(${mix(turn, turn * 1.6, small)}deg) scale(${k})`; s.style.visibility = p === 0 || t >= 5.1 ? 'hidden' : '';
   });
   [...$('big').children].forEach((d, i) => { const s = d.firstChild, from = [.15, .55, 1.95][i]; s.style.transform = `translateY(${i < 1 ? 0 : mix(105, 0, go(t, from, .3))}%)` });
-  $('big').style.visibility = t < 4 ? '' : 'hidden';
+  $('big').style.visibility = t < 3.85 ? '' : 'hidden';
 
-  // The colour behind changes from the place that caused it.
-  wipe('g1', t, 3.4, 1350, 565, .6); wipe('g2', t, 10.2, 1290, 480); wipe('g3', t, 18.65, 960, 1080); wipe('g4', t, 22.35, 960, 1080); wipe('g5', t, 32.35, 960, 1080); wipe('g6', t, 39.45, 1920, 540); wipe('g7', t, 44.7, 1560, 900, .6); wipe('g8', t, 50.8, 1560, 700, .6);
+  GROUNDS.forEach(([at, , x, y], i) => wipe($('grounds').children[i], t, at, x, y)); wipe($('g7'), t, 57, 1560, 900); wipe($('g8'), t, 58.9, 1560, 700);
   HEADS.forEach(([a, b], i) => rise($('heads').children[i].firstChild, t, a, b));
 
   const [cx, cy, z] = along(t, CAMERA), W = 1572, H = 891, left = Math.min(0, Math.max(W - 1200 * z, W / 2 - cx * z)), top = Math.min(0, Math.max(H - 680 * z, H / 2 - cy * z));
   $('cam').style.transform = `translate(${left}px,${top}px) scale(${z})`;
-  $('win').style.transform = `translateY(${1000 * (1 - go(t, 3.6, .7) + go(t, 18.65, .45, both) - go(t, 22.45, .6) + go(t, 32.35, .45, both) - go(t, 35.95, .55) + go(t, 39.35, .4, both))}px)`; $('win').style.visibility = t < 3.6 || (t > 19.15 && t < 22.4) || (t > 32.85 && t < 35.9) || t > 39.8 ? 'hidden' : '';
-
+  const away = [[0, 1], [3.4, 0, .7], [43, 1, .42], [46.3, 0, .5], [47.5, 1, .38], [48, 0, .5], [54.25, 1, .4]]; $('win').style.transform = `translateY(${1000 * along(t, away)}px)`; $('win').style.visibility = along(t, away) > .995 ? 'hidden' : '';
   // The pointer: always over the real button, wherever the camera is.
   let at = [2050, 900]; for (const [when, sel, x, y, long] of POINT) { if (t < when) break; const [ax, ay] = spot(sel, x, y), p = go(t, when, long, both); at = [mix(at[0], 174 + left + ax * z, p), mix(at[1], 172 + top + ay * z, p)] }
   const press = Math.max(...CLICKS.map(c => 1 - clamp(Math.abs(t - c) / .11)));
-  $('cur').style.transform = `translate(${at[0] - 14}px,${at[1] - 8}px) scale(${1 - .16 * press})`; $('cur').style.visibility = t < 9.2 || (t > 11.9 && t < 23.6) || t > 32.4 ? 'hidden' : '';
+  $('cur').style.transform = `translate(${at[0] - 14}px,${at[1] - 8}px) scale(${1 - .16 * press})`; $('cur').style.visibility = VISIBLE.some(([a, b]) => t >= a && t < b) ? '' : 'hidden';
 
   // Reading text off the screen: drag over it, and the app reads it.
-  const up = go(t, 32.5, .55), away = go(t, 35.85, .45, both), box = go(t, 34.75, .85, both); $('page').style.transform = `translateY(${mix(960, 0, up) + 1000 * away}px)`; $('page').style.visibility = t < 32.5 || t > 36.4 ? 'hidden' : '';
-  Object.assign($('pick').style, { left: '360px', top: '312px', width: mix(8, 1200, box) + 'px', height: mix(8, 178, box) + 'px', transform: `translateY(${1000 * away}px)`, visibility: t < 34.7 || t > 36.3 ? 'hidden' : '' });
-  if (t >= 34.1 && t < 36.1) { $('cur').style.visibility = ''; $('cur').style.transform = `translate(${mix(mix(1500, 360, go(t, 34.1, .6, both)), 1560, box) - 14}px,${mix(mix(1100, 312, go(t, 34.1, .6, both)), 490, box) + 1000 * away - 8}px)` }
+  const up = go(t, 43.3, .55), gone = go(t, 46.15, .45, both), box = go(t, 45.05, .85, both); $('page').style.transform = `translateY(${mix(960, 0, up) + 1000 * gone}px)`; $('page').style.visibility = t < 43.3 || t > 46.7 ? 'hidden' : '';
+  Object.assign($('pick').style, { left: '360px', top: '312px', width: mix(8, 1200, box) + 'px', height: mix(8, 178, box) + 'px', transform: `translateY(${1000 * gone}px)`, visibility: t < 45 || t > 46.6 ? 'hidden' : '' });
+  if (t >= 44.3 && t < 46.4) { const p = go(t, 44.3, .6, both); $('cur').style.visibility = ''; $('cur').style.transform = `translate(${mix(mix(1500, 360, p), 1560, box) - 14}px,${mix(mix(1100, 312, p), 490, box) + 1000 * gone - 8}px)` }
 
+  // The code is open, and anyone can help.
   const lines = (id, from, to) => { $(id).style.visibility = t < from[0] || t >= to ? 'hidden' : ''; [...$(id).children].forEach((d, i) => rise(d.firstChild, t, from[i], to)) };
-  lines('theme', [19.35, 20.2, 21.25], 22.45);
-
-  // The real code, then the real prompt.
-  $('code').style.transform = `translateX(${mix(1170, 0, go(t, 39.55, .5))}px)`; $('code').style.visibility = t < 39.55 || t > 45.3 ? 'hidden' : ''; const [js, prompt] = $('code').children;
-  js.style.transform = `translateY(${-300 * Math.max(0, t - 39.6)}px)`; js.style.display = t < 43.1 ? '' : 'none'; prompt.style.transform = `translateY(${-170 * Math.max(0, t - 43.1)}px)`; prompt.style.display = t < 43.1 ? 'none' : '';
-  lines('open1', [39.7, 39.8], 41.2); lines('open2', [41.25, 41.35], 43.05); lines('open3', [43.1, 43.2], 44.95);
-
-  lines('help', [45, 46.4, 47.45, 48.35, 49.6], 51.1); $('ape').style.visibility = t < 45 || t > 51.4 ? 'hidden' : ''; $('ape').style.transform = `translateY(${mix(780, 0, spring(clamp((t - 45.1) / 1.1)))}px)`;
+  $('code').style.transform = `translateX(${mix(1170, 0, go(t, 54.5, .5))}px)`; $('code').style.visibility = t < 54.5 || t > 57.6 ? 'hidden' : ''; $('code').firstChild.style.transform = `translateY(${-300 * Math.max(0, t - 54.5)}px)`;
+  lines('open1', [55.25, 55.85], 57.2);
+  lines('help', [57.2, 57.6], 59.2); $('ape').style.visibility = t < 57.2 || t > 59.5 ? 'hidden' : ''; $('ape').style.transform = `translateY(${mix(780, 0, spring(clamp((t - 57.25) / 1)))}px)`;
 
   // The end.
-  $('end').style.visibility = t < 51 ? 'hidden' : ''; document.querySelector('#end svg').style.transform = `scale(${Math.max(0, spring(clamp((t - 51) / .9)))})`;
-  rise(document.querySelector('#end .n span'), t, 51.2); rise($('s1'), t, 52.5); document.querySelector('#end .u').style.opacity = go(t, 54.4, .3);
+  $('end').style.visibility = t < 59.1 ? 'hidden' : ''; document.querySelector('#end svg').style.transform = `scale(${Math.max(0, spring(clamp((t - 59.1) / .9)))})`;
+  rise(document.querySelector('#end .n span'), t, 59.25); rise($('s1'), t, 60.55); document.querySelector('#end .u').style.opacity = go(t, 62.4, .3);
   hold(t);
 }
 </script>

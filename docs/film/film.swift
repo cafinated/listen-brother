@@ -17,8 +17,9 @@ Task { @MainActor in
         while (try? await web.evaluateJavaScript("typeof seek")) as? String != "function" { try await Task.sleep(for: .milliseconds(100)) }
         _ = try await web.callAsyncJavaScript("await opened", contentWorld: .page)
         let shot = WKSnapshotConfiguration(); shot.snapshotWidth = NSNumber(value: 1920 / (window.screen ?? NSScreen.main)!.backingScaleFactor)
-        for n in first...last {
+        for n in 0...last {   // a camera that starts later first goes through everything before, or its first pictures would be wrong
             _ = try await web.callAsyncJavaScript("await seek(t)", arguments: ["t": Double(n) / fps], contentWorld: .page)
+            if n < first { continue }
             let picture = NSBitmapImageRep(data: try await web.takeSnapshot(configuration: shot).tiffRepresentation!)!
             try picture.representation(using: .jpeg, properties: [.compressionFactor: 0.96])!.write(to: out.appending(path: String(format: "%05d.jpg", n)))
         }
