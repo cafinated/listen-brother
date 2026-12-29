@@ -1,60 +1,129 @@
-<img src="logos/listen-brother.svg" width="96" alt="">
+<div align="center">
+
+<img src="logos/listen-brother.svg" width="112" alt="A monkey wearing headphones">
 
 # Listen Brother
 
-A Mac app for people who would rather listen than read. Give it a link, YouTube video, PDF, photo, Word file, PowerPoint, EPUB book or pasted text, and it turns it into something you can hear.
+**Stop reading. Start listening.**<br>
+A free, open source Mac app that reads anything to you, or teaches it to you.<br>
+Custom. Transparent. Your own.
+
+[![Download](https://img.shields.io/badge/Download-for_Mac-0b63e5?style=for-the-badge&logo=apple)](https://github.com/cafinated/listen-brother/releases/latest/download/Listen-Brother.zip)
+[![Contribute](https://img.shields.io/badge/Contribute-come_build_it-1b7f45?style=for-the-badge&logo=github)](CONTRIBUTING.md)
+
+[![Latest version](https://img.shields.io/github/v/release/cafinated/listen-brother?label=version&color=0b63e5)](https://github.com/cafinated/listen-brother/releases)
+[![Tests](https://github.com/cafinated/listen-brother/actions/workflows/test.yml/badge.svg)](https://github.com/cafinated/listen-brother/actions/workflows/test.yml)
+[![MIT licence](https://img.shields.io/github/license/cafinated/listen-brother?color=0b63e5)](LICENSE)
+[![Help welcome](https://img.shields.io/badge/help-welcome-1b7f45)](CONTRIBUTING.md)
+
+<a href="docs/listen-brother.mp4"><img src="docs/preview.gif" width="820" alt="Parts of the film: choosing the AI and the voice in Settings"></a>
+
+**[Watch the film with sound](docs/listen-brother.mp4)** (57 seconds, spoken by the app's own voices)
+
+</div>
+
+## Why it's different
+
+| Custom | Transparent | Your own |
+|---|---|---|
+| Pick the AI, the voice and the page reader. Add models we never heard of. | Every line of code is open, and so is every [prompt](prompts) the AI gets. | Your plan or your own local model. Your lessons are saved on your Mac. MIT licence: change it, share it. |
+
+## Pick your own models
+
+Save your AI credits. The AI only does the thinking. Finding the text and speaking it happen on your Mac.
+
+| Job | What you can use | AI credits |
+|---|---|---|
+| **Speak** | Kokoro, Pocket, Paradee (with Hindi), Apple's voices, or a voice app of your own | None |
+| **Read photos, scans and your screen** | Apple's text recognition, built into your Mac | None |
+| **Clean up web pages** | Defuddle, Readability, the whole page, or a local model | None |
+| **Teach, summarize and answer** | Claude or ChatGPT on your own plan | Your plan |
+| | A model on your Mac through Ollama, LM Studio or anything that speaks the OpenAI format | None |
+
+**Read aloud** never uses an AI. With a local model, **Teach me** and **Summarize** are free too. Small local models make simpler lessons.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/models-dark.jpg"><img src="docs/models-light.jpg" alt="Settings: Claude, ChatGPT and models that run on this Mac"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/voices-dark.jpg"><img src="docs/voices-light.jpg" alt="Settings: the voices, each with its size and a Hear it button"></picture>
+
+## What it does
+
+Give it a link, YouTube video, PDF, photo, Word file, PowerPoint, EPUB book or any text.
 
 - **Teach me** explains it step by step with pictures, then a quiz and one page of notes.
 - **Summarize** speaks only the important points.
-- **Read aloud** reads every word, without sending the text to an AI.
+- **Read aloud** reads every word.
 
-You say how much time you have, from 3 minutes to "Take your time". You can ask about anything you didn't understand, see the original beside the lesson, and keep files for one subject together in a project.
+Say how much time you have, from 3 minutes to "Take your time". Didn't get something? Ask, and it explains it another way.
 
-It can also:
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/lesson-dark.jpg"><img src="docs/lesson-light.jpg" alt="A lesson: three picture cards that light up as the voice speaks about them"></picture>
 
-- start playing while the rest of a lesson is still being made, and carry on by itself after a lost connection
-- teach in English, Hinglish or Hindi, for beginners or for an exam, as one teacher or two people talking
-- line things up in a playlist, light up each sentence as it is spoken, and shrink to a small window on top of other apps
-- save a lesson as an audio file
-- take a spoken question, and bring back quiz questions you got wrong some days later
-- read part of your screen (Control Command L), text you select in other apps, or the page open in your browser
+<details><summary><b>Everything else it can do</b></summary>
 
-## What it uses
+- Start playing while the rest of a lesson is still being made, and carry on after a lost connection
+- Teach in English, Hinglish or Hindi, for beginners or for an exam, as one teacher or two people talking
+- Show the original beside the lesson
+- Keep files for one subject together in a project, and line things up in a playlist
+- Light up each sentence as it is spoken, and shrink to a small window on top of other apps
+- Save a lesson as an audio file
+- Take a spoken question, and bring back quiz questions you got wrong some days later
+- Read part of your screen (Control Command L), text you select in other apps, or the page open in your browser
 
-| | Choices in Settings |
+</details>
+
+## How it's built
+
+What happens when you press Start:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/how-it-works-dark.svg"><img src="docs/how-it-works-light.svg" alt="You give it something. Your Mac finds the text. Your AI turns it into a lesson, or Read aloud skips the AI. A voice on your Mac speaks it."></picture>
+
+The parts, and where to find them:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/parts-dark.svg"><img src="docs/parts-light.svg" alt="The screens in app/web talk to the Mac side in app/Sources/TeachMe, which uses the prompts, page readers, AI and voices."></picture>
+
+It is about 2,000 lines of our own code: Swift, and plain HTML and JavaScript.
+
+## What leaves your Mac
+
+| When | What is sent |
 |---|---|
-| AI | Claude or ChatGPT on your own plan, or a model on your Mac through Ollama |
-| Voice | Kokoro, Pocket, Paradee (with Hindi) or Apple's voices, all on your Mac |
-| Page reader | Defuddle, Readability or the whole page |
+| Read aloud, any built-in voice, text in photos or on screen | Nothing |
+| Teach me, Summarize and questions | Your material, to the AI you chose. With a local model it stays on your Mac |
+| A link | The app opens the page, as a browser would |
+| A spoken question | Apple turns it into text, on your Mac when it can and otherwise on Apple's servers |
+| Once a day | A question to GitHub: is there a newer version? |
+| Installing a voice or model | A download from Hugging Face or Ollama |
 
-Teach me, Summarize and questions send your material to the AI you choose. The app never sees your password: you sign in on the AI's own page. For a spoken question, Apple turns your voice into text, on your Mac when it can and otherwise on Apple's servers. Once a day the app asks GitHub if there is a newer version.
+The app never sees your password. You sign in on the AI's own page.
 
 ## Download
 
-[Download Listen Brother](https://github.com/cafinated/listen-brother/releases/latest/download/Listen-Brother.zip), unzip it and move it to Applications. It runs only from there, and a new version replaces the old one, so you never have two. You need an Apple silicon Mac with macOS 26 or later.
+1. [Download Listen Brother](https://github.com/cafinated/listen-brother/releases/latest/download/Listen-Brother.zip), unzip it and move it to Applications.
+2. Open it once. Your Mac blocks it, because Apple hasn't checked this app.
+3. Go to System Settings > Privacy & Security and press **Open Anyway**.
 
-Apple hasn't checked this app, so your Mac blocks it the first time. To open it anyway, try to open it once, then go to System Settings > Privacy & Security and press **Open Anyway**.
+You need an Apple silicon Mac with macOS 26 or later. A welcome screen helps you pick a voice and connect an AI. Kokoro, the best voice, is a 1.3 GB download. To use Claude or ChatGPT you need [Claude Code](https://claude.com/claude-code) or the [ChatGPT app](https://chatgpt.com/download), signed in.
 
-A welcome screen helps you connect your AI and pick a voice. Kokoro, the best one, is a 1.3 GB download. For lessons and summaries you also need [Claude Code](https://claude.com/claude-code) or the [ChatGPT app](https://chatgpt.com/download), signed in.
+<details><summary><b>Build it yourself</b></summary>
 
-## Build it yourself
-
-You also need Xcode.
+You also need Xcode. This makes `Listen Brother.app` in this folder:
 
 ```bash
 app/build.sh
 ```
 
-This makes `Listen Brother.app` in this folder.
+</details>
 
-The logic test needs Node: `node app/core.test.js`
+## Come build it with us
 
-The test inside the app: `"Listen Brother.app/Contents/MacOS/TeachMe" --check js:app/flow.test.js`
+Listen Brother is young, and small enough to understand in an evening. You don't have to write code to help.
 
-## Where things are
+- **Add a language or a voice.** Yours is probably missing.
+- **Bring another text recognition model** for photos and the screen. Today there is only Apple's.
+- **Make the teacher better.** The prompts are plain text, so good teachers can help too.
+- **Try it and tell us** what broke or confused you. [Open an issue](https://github.com/cafinated/listen-brother/issues/new/choose).
 
-- `app/Sources/TeachMe`: the Mac side (AIs, voices, reading files and pages, saving)
-- `app/web`: the screens
-- `prompts`: what the AI is asked to do
+[CONTRIBUTING.md](CONTRIBUTING.md) shows which file to open for each. If you like the idea, a star helps other people find it.
 
-Listen Brother is under the [MIT licence](LICENSE). Code by others is listed in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
+## Licence
+
+[MIT](LICENSE). Code by others is listed in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md). What changed in each version is in the [changelog](CHANGELOG.md).

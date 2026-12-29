@@ -1,0 +1,9 @@
+name: An idea
+description: A voice, a language, a model or anything else
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes: { label: What would help you? }
+    validations: { required: true }
+  - type: checkboxes
+    attributes: { label: Would you like to build it?, options: [{ label: "Yes, with some help" }] }

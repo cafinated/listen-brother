@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>Pictures of the app</title>
+<!-- The pictures on the GitHub page, taken by film.swift: `film <folder> 0 5 1 stills.html`. Even numbers are light, odd ones dark. -->
+<style>body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#d5e5ff}body.dark{background:#1b2a44}div{position:absolute;left:120px;top:63px;width:1680px;height:954px;border-radius:22px;overflow:hidden;box-shadow:0 24px 70px rgb(8 20 50/.3)}iframe{border:0;width:1200px;height:681.5px;transform:scale(1.4);transform-origin:0 0}i{position:absolute;top:20px;width:17px;height:17px;border-radius:50%}</style>
+<div><iframe></iframe><i style="left:20px;background:#ff5f57"></i><i style="left:46px;background:#febc2e"></i><i style="left:72px;background:#28c840"></i></div>
+<script>
+const frame = document.querySelector('iframe'), opened = Promise.resolve(), wait = ms => new Promise(r => setTimeout(r, ms));
+const SHOW = [f => { f.teach(); f.beat(3) }, async f => { await f.settings(); f.scroll(0) }, async f => { await f.settings(); f.scroll(1) }];
+async function seek(n) {
+  const theme = n % 2 ? 'dark' : 'light'; document.body.className = theme;
+  await new Promise(r => { frame.onload = r; frame.src = '../../app/web/index.html?theme=' + theme }); const w = frame.contentWindow; await w.film.ready(); await SHOW[n >> 1](w.film); await wait(900); w.document.getAnimations().forEach(a => { try { a.finish() } catch {} }); await wait(100);
+}
+</script>
