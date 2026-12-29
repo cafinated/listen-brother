@@ -4,9 +4,9 @@
 
 A Mac app for people who would rather listen than read. Give it a link, YouTube video, PDF, photo, Word file, PowerPoint, EPUB book or pasted text, and it turns it into something you can hear.
 
-- **Teaching** explains it step by step with pictures, then a quiz and one page of notes.
+- **Teach me** explains it step by step with pictures, then a quiz and one page of notes.
 - **Summarize** speaks only the important points.
-- **Reading** reads every word, without sending the text to an AI.
+- **Read aloud** reads every word, without sending the text to an AI.
 
 You say how much time you have, from 3 minutes to "Take your time". You can ask about anything you didn't understand, see the original beside the lesson, and keep files for one subject together in a project.
 
@@ -27,7 +27,7 @@ It can also:
 | Voice | Kokoro, Pocket, Paradee (with Hindi) or Apple's voices, all on your Mac |
 | Page reader | Defuddle, Readability or the whole page |
 
-Teaching, Summarize and questions send your material to the AI you choose. The app never sees your password: you sign in on the AI's own page. For a spoken question, Apple turns your voice into text, on your Mac when it can and otherwise on Apple's servers. Once a day the app asks GitHub if there is a newer version.
+Teach me, Summarize and questions send your material to the AI you choose. The app never sees your password: you sign in on the AI's own page. For a spoken question, Apple turns your voice into text, on your Mac when it can and otherwise on Apple's servers. Once a day the app asks GitHub if there is a newer version.
 
 ## Download
 

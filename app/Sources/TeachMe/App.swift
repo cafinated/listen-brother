@@ -11,9 +11,10 @@ struct TeachMeApp: App {
     init() { if CommandLine.arguments.contains("--check") { Task { await check() } } else { DispatchQueue.main.async { Anywhere.shared.start() } } }
     var body: some Scene {
         Window("Listen Brother", id: "main") {
-            WebView().ignoresSafeArea(edges: .bottom).frame(minWidth: bridge.mini ? 380 : 820, minHeight: bridge.mini ? 150 : 600)
+            WebView().ignoresSafeArea().frame(minWidth: bridge.mini ? 380 : 820, minHeight: bridge.mini ? 150 : 600)
                 .onOpenURL { Anywhere.shared.open($0) }
         }
+        .windowStyle(.hiddenTitleBar)   // the page runs to the top edge and leaves 28 points for the window buttons
         .defaultSize(width: 1200, height: 820)
     }
 }
@@ -98,6 +99,8 @@ final class Bridge: NSObject, ObservableObject, WKScriptMessageHandlerWithReply,
             try await ear.start(string("language")) { self.page("heard(text)", ["text": $0]) }; return true
         case "stopListening":
             ear.stop(); return true
+        case "theme":
+            NSApp.appearance = NSAppearance(named: m["dark"] as? Bool == true ? .darkAqua : .aqua); return true
         case "mini":
             return setMini(m["on"] as? Bool ?? false)
         case "saveAudio":

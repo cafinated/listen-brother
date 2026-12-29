@@ -35,7 +35,7 @@ function option(box, group, o) {
   if (o.size) el('span', o.size, side).className = 'size';
   const s = el('span', active[o.id] || o.state, side); s.className = 'state' + (o.good && !active[o.id] ? ' good' : ''); s.setAttribute('role', 'status');
   if (o.action && !active[o.id]) button(o.action[0], o.action[1], side, true);
-  if (o.remove) { const x = button('✕', o.remove, side); x.className = 'x'; x.setAttribute('aria-label', 'Remove ' + o.name + ' from this list'); x.title = 'Remove from this list' }
+  if (o.remove) { const x = button('', o.remove, side); ui('x', x); x.className = 'x'; x.setAttribute('aria-label', 'Remove ' + o.name + ' from this list'); x.title = 'Remove from this list' }
   if (o.extra && o.usable) { const e = el('div', null, r); e.className = 'extra'; o.extra(e) }
   if (news[o.id]) el('p', news[o.id], r).className = 'err';
 }
@@ -106,7 +106,7 @@ for (const f of document.querySelectorAll('form[data-add]')) {
 $('copyMark').onclick = async () => { await call('copy', { text: "javascript:location.href='listenbrother://add?url='+encodeURIComponent(location.href)" }); $('copyMark').textContent = 'Copied'; setTimeout(() => $('copyMark').textContent = 'Copy the browser button', 1500) };
 $('checkUp').onclick = async () => { $('upS').textContent = 'Checking…'; try { const v = await checkUpdate(true); $('upS').textContent = newer(v.latest, v.here) ? 'Version ' + v.latest + ' is out. You have ' + v.here + '. Get it from the start screen.' : 'You have the newest version, ' + v.here + '.' } catch { $('upS').textContent = "I couldn't check. Are you online?" } };
 $('wGo').onclick = () => { localStorage.welcomed = 1; goHome() };
-$('tG').onclick = () => { goHome(); screen('settings'); $('title').textContent = 'Settings'; drawSettings(); refresh() };
+$('tG').onclick = () => { project = null; naming(false); goHome(); screen('settings'); drawSettings(); refresh() };
 addEventListener('focus', () => { if ((!$('settings').hidden || !$('welcome').hidden) && !Object.keys(active).length) refresh() });   // back from the browser or from installing something
 if (localStorage.welcomed) { screen('home'); showLibrary() } else { screen('welcome'); refresh() }
 call('voices').then(v => { engines = v; if (v.find(e => e.id === S.voice)?.installed) call('say', { text: '', voice: voiceChoice() }).catch(() => {}) });   // so the first sentence starts quickly; never starts a download by itself

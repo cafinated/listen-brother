@@ -1,5 +1,7 @@
 const $ = i => document.getElementById(i), au = $('au'), root = document.documentElement;
 function el(t, s, p) { const e = document.createElement(t); if (s != null) e.textContent = onScreen(String(s)); if (p) p.append(e); return e }
+/// One of the page's own icons.
+const ui = (name, p) => { const e = svgEl('svg', { class: 'ui', 'aria-hidden': 'true' }, p); svgEl('use', { href: '#i-' + name }, e); return e };
 const call = (op, args = {}) => webkit.messageHandlers.app.postMessage({ op, ...args });
 const say = e => String(e?.message || e);
 
@@ -7,35 +9,39 @@ const say = e => String(e?.message || e);
 const S = Object.assign({ ai: 'claude', model: { claude: 'opus', chatgpt: '' }, voice: 'kokoro', speaker: { kokoro: 'af_bella' }, reader: 'defuddle', hindi: '', added: [] }, JSON.parse(localStorage.settings || '{}'));   // added: { kind: ai|voice|reader, where: claude|chatgpt|local, address, model, speaker, name }
 
 // ---- Look ----
-const setTheme = t => { root.dataset.theme = t; $('tD').textContent = t === 'dark' ? 'Light mode' : 'Dark mode' };
-setTheme(localStorage.theme || 'dark');
+const setTheme = t => { root.dataset.theme = t; const other = t === 'dark' ? 'Light mode' : 'Dark mode'; $('tD').replaceChildren(ui(t === 'dark' ? 'sun' : 'moon')); $('tD').title = other; $('tD').ariaLabel = other; call('theme', { dark: t === 'dark' }) };
+setTheme(localStorage.theme || 'light');
 $('tD').onclick = () => { localStorage.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'; setTheme(localStorage.theme) };
 
 const APP = document.title;
-let mini = false;
-function setMini(on) { mini = on; document.body.classList.toggle('mini', on); $('miniB').textContent = on ? 'Full size' : 'Mini'; call('mini', { on }) }
+let mini = false, project = null;   // project: { meta: { id, name, docs: [doc info] } }
+function setMini(on) { mini = on; document.body.classList.toggle('mini', on); $('miniB').ariaLabel = $('miniB').title = on ? 'Full size' : 'Small window that stays above other apps'; call('mini', { on }) }
 function screen(name) {
-  for (const s of ['home', 'busy', 'settings', 'welcome', 'chapters', 'review']) $(s).hidden = name !== s;
-  $('tG').hidden = name === 'settings' || name === 'welcome'; if (mini && name !== 'player' && name !== 'busy') setMini(false);
-  document.querySelector('main').hidden = document.querySelector('footer').hidden = name !== 'player';
-  for (const b of ['tL', 'tQ', 'tN', 'tS', 'tO', 'tA']) $(b).hidden = name !== 'player';
-  $('tNew').hidden = name === 'home' || name === 'welcome'; if (name === 'home') { $('title').textContent = APP; showTime() }
+  for (const s of ['home', 'busy', 'settings', 'welcome', 'chapters', 'review', 'pQueue', 'pHistory']) $(s).hidden = name !== s;
+  if (mini && name !== 'player' && name !== 'busy') setMini(false);
+  for (const e of ['header', 'main', 'footer']) document.querySelector(e).hidden = name !== 'player';
+  $('side').hidden = ['player', 'busy', 'welcome'].includes(name); showNav(); if (name === 'home') showTime();
 }
+/// Marks where the user is in the sidebar.
+function showNav() { for (const [b, s] of [['newB', 'home'], ['navQ', 'pQueue'], ['navH', 'pHistory'], ['tG', 'settings']]) $(b).ariaCurrent = !$(s).hidden && !(s === 'home' && project) ? 'page' : null }
+for (const [b, s] of [['navQ', 'pQueue'], ['navH', 'pHistory']]) $(b).onclick = () => { project = null; naming(false); goHome(); screen(s) };
 
 // ---- Start screen ----
 const TIMES = [3, 5, 10, 15, 20, 0];   // minutes; 0 is "Take your time"
+const timeText = m => m ? m + ' minutes' : 'Take your time';
 const minutesText = m => m <= 1 ? 'a minute' : m + ' minutes';
 // Measured: the first part, up to 5 minutes long, takes Claude or ChatGPT about a minute.
 const startsIn = () => !['claude', 'chatgpt'].includes(S.ai) ? 'A model on this Mac can take several minutes to begin.' : 'You can start listening in about a minute.';
-const timeStops = TIMES.map((m, i) => { const b = el('button', m ? m + ' min' : 'Take your time', $('stops')); b.type = 'button'; b.tabIndex = -1; b.onclick = () => { $('time0').value = i; $('time0').oninput() }; return b });
+const timeStops = TIMES.map((m, i) => { const b = el('button', null, $('stops')); el('span', m ? m + ' min' : 'Take your time', b); b.type = 'button'; b.tabIndex = -1; b.onclick = () => { $('time0').value = i; $('time0').oninput() }; return b });
 function showTime() {
-  const i = +$('time0').value, m = TIMES[i]; timeStops.forEach((b, k) => b.className = k === i ? 'on' : ''); $('time0').setAttribute('aria-valuetext', m ? m + ' minutes' : 'Take your time');
-  $('timeHint').textContent = m ? `About ${m} minutes to listen, less if there isn't much to cover. ${startsIn()}` : `No rush: everything important, with more examples. Up to 30 minutes. ${startsIn()}`;
+  const i = +$('time0').value, m = TIMES[i]; timeStops.forEach((b, k) => b.className = k === i ? 'on' : ''); $('time0').setAttribute('aria-valuetext', timeText(m)); $('timeB').replaceChildren(timeText(m), ui('down'));
+  $('timeHint').textContent = m ? `About ${m} minutes to listen, less if there isn't much to cover.` : 'No rush: everything important, with more examples. Up to 30 minutes.';
+  $('modeS').textContent = { teach: 'Explains it step by step with pictures, then a quiz. ' + startsIn(), summarize: 'Speaks only the important points, with one page of notes. ' + startsIn(), reading: 'Reads every word. Stays on your Mac.' }[mode];
 }
 $('time0').value = localStorage.time || 2;
 $('time0').oninput = () => { localStorage.time = $('time0').value; showTime() };
-const NAMES = { teach: 'Teaching', summarize: 'Summarize', reading: 'Reading' };
-let mode, files = [], defaults = {}, job = 0, project = null;   // project: { meta: { id, name, docs: [doc info] } }
+const NAMES = { teach: 'Lesson', summarize: 'Summary', reading: 'Reading' };
+let mode, files = [], defaults = {}, job = 0;
 // Who it is for, in which language, and told by whom. These go to the AI as they are.
 const LEVELS = { new: 'A curious adult with no background in the topic.', some: 'Someone who already knows the basics. Skip the simplest parts and go further into how and why.', exam: 'A student revising for an exam. Stress definitions, the points most likely to be asked and the common mistakes.' };
 const LANGS = { en: '', hinglish: 'Language: Hinglish, the way friends in Indian cities really talk, Hindi sentences with the common English words left in English. In beats write the Hindi words in Devanagari and the English words in English letters, because a Hindi voice reads them. In titles, pictures, quiz and notes write Hinglish in English letters.', hindi: 'Language: simple everyday Hindi in Devanagari for everything the listener hears or sees, so beats, titles, labels, quiz and notes. Only JSON keys and the values of "kind" and "icon" stay in English. A sentence may end with a danda.' };
@@ -45,16 +51,21 @@ const options = () => ({ time: TIMES[$('time0').value], level: $('level').value,
 const promptKey = () => 'prompt-' + mode;
 function setMode(m) {
   mode = m; for (const k in NAMES) $('m-' + k).ariaPressed = k === m;
-  $('claude').hidden = m === 'reading'; $('promptT').textContent = 'Edit the ' + NAMES[m].toLowerCase() + ' prompt'; $('prompt').value = localStorage[promptKey()] || defaults[m] || ''; showTime();
+  $('claude').hidden = m === 'reading'; $('promptT').textContent = 'Edit the instructions for the AI'; $('prompt').value = localStorage[promptKey()] || defaults[m] || ''; showTime();
 }
 for (const k in NAMES) $('m-' + k).onclick = () => setMode(localStorage.mode = k);
 setMode(localStorage.mode in NAMES ? localStorage.mode : 'teach');
 $('extra').value = localStorage.extra || ''; $('extra').onchange = () => localStorage.extra = $('extra').value;
+$('moreB').onclick = () => { const open = $('more').hidden; $('more').hidden = !open; $('moreB').ariaExpanded = open; $('moreB').textContent = open ? 'Less' : 'More' };
 const ready = call('prompts').then(([teach, summarize, ask]) => { defaults = { teach, summarize, ask }; setMode(mode) });
 $('prompt').onchange = () => { if ($('prompt').value === defaults[mode]) localStorage.removeItem(promptKey()); else localStorage[promptKey()] = $('prompt').value };
 $('reset').onclick = () => { localStorage.removeItem(promptKey()); $('prompt').value = defaults[mode] };
 
-const setFiles = f => { files = [...f]; $('file').textContent = files.length ? files.map(x => x.name).join(', ') : 'PDF, photo, Word, PowerPoint, EPUB or text'; $('homeErr').textContent = '' };
+const note = (text, info) => { $('homeErr').textContent = text; $('homeErr').classList.toggle('info', !!info) };   // info: news, not a problem
+const setFiles = f => {
+  files = [...f]; note(''); $('files').replaceChildren();
+  for (const x of files) { const c = el('span', x.name, $('files')), b = el('button', null, c); ui('x', b); b.ariaLabel = 'Leave out ' + x.name; b.onclick = () => setFiles(files.filter(y => y !== x)) }
+};
 setFiles([]);
 $('pick').onclick = () => $('picker').click();
 $('picker').onchange = () => { setFiles($('picker').files); $('picker').value = '' };
@@ -69,7 +80,7 @@ function busy(title, text) {
   clearInterval(clock); screen('busy'); $('manual').hidden = true; $('busyS').className = ''; $('busyT').textContent = title;
   const t0 = Date.now(), tick = () => $('busyS').textContent = text + ' ' + Math.round((Date.now() - t0) / 1000) + 's'; tick(); clock = setInterval(tick, 1000);
 }
-function goHome(error = '') { job++; asking++; queueOn = waiting = false; starting = null; clearInterval(clock); keepPlace(); stopAudio(); call('cancel'); screen('home'); $('homeErr').textContent = error; showLibrary() }
+function goHome(error = '', info = false) { job++; asking++; queueOn = waiting = false; starting = null; clearInterval(clock); keepPlace(); stopAudio(); call('cancel'); screen('home'); note(error, info); showLibrary() }
 $('tNew').onclick = $('stop').onclick = () => goHome();
 
 // ---- Library: material, lessons and projects are files in the app's own folder ----
@@ -81,22 +92,29 @@ const saved = d => ({ id: d.id, title: d.title, pages: d.pages, words: d.words }
 
 function entry(parent, title, hint, open, remove, on) {
   const r = el('div', null, parent), b = el('button', null, r); r.className = 'item' + (on ? ' on' : ''); el('b', title, b); if (hint) { const s = el('span', hint, b); s.className = 'hint' } b.onclick = open;
-  const x = el('button', '✕', r); x.className = 'x'; x.title = 'Move to the Bin'; x.setAttribute('aria-label', 'Move ' + title + ' to the Bin'); x.onclick = remove; return x;
+  const x = el('button', null, r); ui('x', x); x.className = 'x'; x.title = 'Move to the Bin'; x.setAttribute('aria-label', 'Move ' + title + ' to the Bin'); x.onclick = remove; return x;
 }
+/// A saved lesson with how far the user got.
+function lessonRow(parent, l) {
+  const left = l.making ? 'not finished yet' : l.done >= .99 ? 'finished' : l.left ? (l.left > 1 ? l.left + ' minutes left' : 'a minute left') : Math.round(l.done * 100) + '%';
+  const x = entry(parent, l.title, [NAMES[l.mode], left, new Date(l.opened).toLocaleDateString('en', { day: 'numeric', month: 'short' })].join(', '), () => { ++job; resume(l.id) }, () => remove('lessons', l)), b = playable(x);
+  const bar = el('span', null, b); bar.className = 'done'; el('i', null, bar).style.width = l.done * 100 + '%';
+  const p = el('button'); ui('listadd', p); p.className = 'x'; p.title = 'Add to the playlist'; p.ariaLabel = 'Add ' + l.title + ' to the playlist'; p.onclick = () => { queue.push({ id: newId(), title: l.title, mode: l.mode, lesson: l.id }); keepQueue() }; x.before(p);
+}
+/// Gives a row a play button in front and its text on two lines.
+function playable(x) { const b = x.parentNode.firstChild, d = el('span'), t = el('span'); d.className = 'disc'; ui('play', d); t.className = 'what'; t.append(...b.children); b.append(d, t); return b }
 async function showLibrary() {
   const [projects, lessons] = await Promise.all([call('list', { kind: 'projects' }), call('list', { kind: 'lessons' })]);
-  const mine = project?.meta.id, P = $('projects'), H = $('history'); P.replaceChildren(); H.replaceChildren();
-  projects.sort((a, b) => a.name.localeCompare(b.name)).forEach(p => entry(P, p.name, p.docs.length + (p.docs.length === 1 ? ' item' : ' items'), () => openProject(p.id), () => remove('projects', p), p.id === mine));
-  if (!projects.length) el('p', 'Keep files for one subject together.', P).className = 'hint';
-  const shown = lessons.filter(l => !mine || l.project === mine).sort((a, b) => b.opened - a.opened);
-  $('histT').textContent = project ? 'History of this project' : 'History';
-  shown.forEach(l => { const x = entry(H, l.title, [NAMES[l.mode], l.making ? 'not finished yet' : l.done >= .99 ? 'finished' : Math.round(l.done * 100) + '%', new Date(l.opened).toLocaleDateString('en', { day: 'numeric', month: 'short' })].join(' · '), () => { ++job; resume(l.id) }, () => remove('lessons', l)); const p = el('button', '+'); p.className = 'x'; p.title = 'Add to the playlist'; p.setAttribute('aria-label', 'Add ' + l.title + ' to the playlist'); p.onclick = () => { queue.push({ id: newId(), title: l.title, mode: l.mode, lesson: l.id }); keepQueue() }; x.before(p) });
-  if (!shown.length) el('p', 'Everything you make is saved here.', H).className = 'hint';
-  $('homeT').textContent = project ? project.meta.name : 'What would you like to learn?'; showQueue(); showAgain();
-  $('input').placeholder = project ? 'Add a link or text to this project, or drop files here' : 'Paste a link or any text, or drop files here';
+  const mine = project?.meta.id, P = $('projects'), H = $('history'), R = $('recent'); for (const e of [P, H, R]) e.replaceChildren();
+  projects.sort((a, b) => a.name.localeCompare(b.name)).forEach(p => entry(P, p.name, String(p.docs.length), () => openProject(p.id), () => remove('projects', p), p.id === mine).parentNode.firstChild.prepend(ui('folder')));
+  lessons.sort((a, b) => b.opened - a.opened).forEach(l => lessonRow(H, l)); if (!lessons.length) el('p', 'Everything you listen to is saved here, so you can hear it again.', H).className = 'hint';
+  // The start screen offers what is not finished, or everything in the open project.
+  const recent = lessons.filter(l => mine ? l.project === mine : l.done < .99).slice(0, mine ? 100 : 4); recent.forEach(l => lessonRow(R, l)); $('recentT').textContent = !recent.length ? '' : mine ? 'In this project' : 'Carry on';
+  $('homeT').textContent = project ? project.meta.name : 'What do you want to listen to?'; $('home').classList.toggle('proj', !!project); showNav(); showQueue(); showAgain();
+  $('input').placeholder = project ? 'Add a link, text or a file to this project' : 'Paste a link or text, or drop a PDF, photo, Word, PowerPoint or EPUB file here';
   $('addD').hidden = !project; $('docs').hidden = !project?.meta.docs.length; $('docs').replaceChildren();
   project?.meta.docs.forEach(d => {
-    const r = el('div', null, $('docs')), l = el('label', null, r), c = el('input', null, l), x = el('button', '✕', r); r.className = 'item'; c.type = 'checkbox'; c.checked = !project.off?.has(d.id);
+    const r = el('div', null, $('docs')), l = el('label', null, r), c = el('input', null, l), x = el('button', null, r); ui('x', x); r.className = 'item'; c.type = 'checkbox'; c.checked = !project.off?.has(d.id);
     c.onchange = () => { project.off ??= new Set(); c.checked ? project.off.delete(d.id) : project.off.add(d.id) };
     el('span', d.title, l); el('span', d.words.toLocaleString('en') + ' words', l).className = 'hint'; x.className = 'x'; x.title = 'Remove from project'; x.setAttribute('aria-label', 'Remove ' + d.title);
     x.onclick = async () => { project.meta.docs = project.meta.docs.filter(o => o !== d); await store('projects', project); await tidy([d.id]); showLibrary() };
@@ -112,8 +130,8 @@ async function tidy(ids) {
   const used = new Set((await Promise.all(['projects', 'lessons'].map(kind => call('list', { kind })))).flat().flatMap(m => m.docs.map(d => d.id || d)).concat(queue.flatMap(q => q.docs || [])));
   for (const id of ids) if (!used.has(id)) await call('delete', { kind: 'docs', id });
 }
-function naming(on) { $('pform').hidden = !on; $('form').hidden = on; if (on) { $('homeT').textContent = 'New project'; $('pname').value = ''; $('pname').focus() } }
-async function openProject(id) { naming(false); project = id ? await load('projects', id) : null; $('homeErr').textContent = ''; await showLibrary() }
+function naming(on) { if (on && $('home').hidden) goHome(); $('pform').hidden = !on; $('form').hidden = on; if (on) { $('homeT').textContent = 'New project'; $('pname').value = ''; $('pname').focus() } }
+async function openProject(id) { naming(false); project = id ? await load('projects', id) : null; if ($('home').hidden) goHome(); note(''); await showLibrary() }
 $('newB').onclick = () => openProject(null);
 $('addP').onclick = () => naming(true); $('pcancel').onclick = () => { naming(false); showLibrary() };
 $('pform').onsubmit = async e => { e.preventDefault(); const name = $('pname').value.trim(); if (!name) return; const p = { meta: { id: newId(), name, docs: [] } }; await store('projects', p); openProject(p.meta.id) };
@@ -127,14 +145,14 @@ async function takeInput(isMine) {
   $('input').value = ''; setFiles([]); return { found, wish };
 }
 $('addD').onclick = async () => {
-  if (!files.length && !$('input').value.trim()) { $('homeErr').textContent = 'Add a link, some text or a file first.'; return }
-  const mine = ++job; $('homeErr').textContent = 'Adding…'; $('addD').disabled = true;
-  try { await takeInput(() => mine === job); $('homeErr').textContent = ''; showLibrary() } catch (e) { if (mine === job) $('homeErr').textContent = say(e) } finally { $('addD').disabled = false }
+  if (!files.length && !$('input').value.trim()) { note('Add a link, some text or a file first.'); return }
+  const mine = ++job; note('Adding…', true); $('addD').disabled = true;
+  try { await takeInput(() => mine === job); note(''); showLibrary() } catch (e) { if (mine === job) note(say(e)) } finally { $('addD').disabled = false }
 };
 /// Everything the user wants to use now, and what to do with it.
 async function gather(use) {
   const mine = ++job, kept = project ? project.meta.docs.filter(d => !project.off?.has(d.id)) : [];
-  if (!files.length && !$('input').value.trim() && !kept.length) { $('homeErr').textContent = 'Add a link, some text or a file first.'; return }
+  if (!files.length && !$('input').value.trim() && !kept.length) { note('Add a link, some text or a file first.'); return }
   busy('Opening it…', 'Getting the text.');
   try {
     const { found, wish } = await takeInput(() => mine === job), old = await loadDocs(kept.map(d => d.id));
@@ -168,9 +186,9 @@ async function pickChapters(material) {
 let queue = JSON.parse(localStorage.queue || '[]'), queueOn = false, starting = null;   // starting: leaves the list only once it plays, so a failure doesn't lose it
 const keepQueue = () => { localStorage.queue = JSON.stringify(queue); showQueue() };
 function showQueue() {
-  const Q = $('queue'); Q.replaceChildren(); $('playQ').hidden = !queue.length;
-  queue.forEach(q => entry(Q, q.title, NAMES[q.mode] + (q.lesson ? '' : q.mode === 'reading' ? '' : ' · made when its turn comes'), () => playQueued(q), () => { queue = queue.filter(x => x !== q); keepQueue(); tidy(q.docs || []) }).title = 'Remove from the playlist');
-  if (!queue.length) el('p', 'Line things up and they play one after another.', Q).className = 'hint';
+  const Q = $('queue'); Q.replaceChildren(); $('playQ').hidden = !queue.length; $('queueN').textContent = queue.length || '';
+  queue.forEach(q => { const x = entry(Q, q.title, NAMES[q.mode] + (q.lesson || q.mode === 'reading' ? '' : ', made when its turn comes'), () => playQueued(q), () => { queue = queue.filter(x => x !== q); keepQueue(); tidy(q.docs || []) }); x.title = 'Remove from the playlist'; playable(x) });
+  if (!queue.length) el('p', 'Nothing here yet. Press Add to playlist beside Start, or the list button on anything in History, and they play one after another.', Q).className = 'hint';
 }
 async function playQueued(q) {
   const mine = ++job; queueOn = true; starting = q;
@@ -187,8 +205,8 @@ async function make(kind, material, wish = '', o = options()) {
   docs = material; wanted = { kind, material, wish, o }; const mine = ++job;
   const text = docs.map(d => d.text).join('\n\n'), words = wordCount(text);
   const fresh = made => ({ meta: { id: newId(), title: made?.title || titleOf(docs), mode: kind, docs: docs.map(d => d.id), project: project?.meta.id || '', projectName: project?.meta.name || '', session: '', lang: o.lang, two: o.two, opened: Date.now(), done: 0 }, made, asks: [], idx: 0, pos: 0 });
-  if (kind === 'reading') { if (!readingScenes(docs).length) return goHome('There are no words to read here. Teaching can explain a picture.'); return play(fresh()) }
-  if (text.length > MAX_CHARS) return goHome('This is too much for one lesson (about ' + Math.round(words / 1000) + ' thousand words). Pick fewer files or one chapter, or use Reading.');
+  if (kind === 'reading') { if (!readingScenes(docs).length) return goHome('There are no words to read here. Teach me can explain a picture.'); return play(fresh()) }
+  if (text.length > MAX_CHARS) return goHome('This is too much for one lesson (about ' + Math.round(words / 1000) + ' thousand words). Pick fewer files or one chapter, or use Read aloud.');
   if (words < 8 && !docs.some(d => d.pages)) return goHome('That is too short to work with. Paste a link, more text or a file.');
   await ready;
   const target = lessonWords(words, o.time, kind), minutes = Math.round(target / PACE), template = localStorage['prompt-' + kind] || defaults[kind];
@@ -267,12 +285,12 @@ async function resume(id) {
   try {
     const l = await load('lessons', id); docs = await loadDocs(l.meta.docs);
     l.meta.opened = Date.now(); if (l.meta.done >= .99) l.idx = l.pos = 0; play(l); if (l.request) write(l.request, null, l);   // it was left before it was finished
-  } catch (e) { $('homeErr').textContent = say(e) }
+  } catch (e) { goHome(say(e)) }
 }
 let lastSave = Promise.resolve();
 function keepPlace() {
   if (!lesson || !main) return; const all = startOf(main, main.length.length);
-  Object.assign(lesson, { idx: main.idx, pos: main.pos }); lesson.meta.done = Math.max(0, Math.min(lesson.meta.making ? .98 : 1, (startOf(main, main.idx) + main.pos + 1) / all));
+  Object.assign(lesson, { idx: main.idx, pos: main.pos }); lesson.meta.done = Math.max(0, Math.min(lesson.meta.making ? .98 : 1, (startOf(main, main.idx) + main.pos + 1) / all)); lesson.meta.left = Math.round((all - startOf(main, main.idx) - main.pos) / 60);
   lastSave = store('lessons', lesson).catch(e => $('askS').textContent = 'Could not save your place: ' + say(e));
 }
 
@@ -315,11 +333,11 @@ async function prepareNext(t, i) {
 }
 async function go(i, pos = 0) {
   const t = track, mine = ++move; au.pause(); t.idx = i; t.pos = pos; draw(); update(); if (t === main) keepPlace();
-  let url; $('play').textContent = playing ? 'Loading…' : 'Play';
+  let url; showPlay(playing ? 'load' : 'play');
   const slow = setTimeout(() => mine === move && ($('time').textContent = "Getting the voice ready. The first time takes a few minutes."), 4000);
   try { url = await clip(t, i) } catch {
     if (mine !== move) return;
-    $('time').textContent = "Skipped a part I couldn't read aloud"; if (playing && i + 1 < t.beats.length) return setTimeout(() => mine === move && go(i + 1), 1500); playing = false; $('play').textContent = 'Play'; return;
+    $('time').textContent = "Skipped a part I couldn't read aloud"; if (playing && i + 1 < t.beats.length) return setTimeout(() => mine === move && go(i + 1), 1500); playing = false; showPlay('play'); return;
   } finally { clearTimeout(slow) }
   if (mine !== move) return;
   au.src = url; au.defaultPlaybackRate = au.playbackRate = +$('rate').value;
@@ -337,9 +355,13 @@ function finished() {
 }
 au.ontimeupdate = () => { if (track && !au.seeking) { track.pos = au.currentTime; update(); light() } };
 const clockText = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+const showPlay = s => { $('play').dataset.s = s; $('play').ariaLabel = $('play').title = { play: 'Play', pause: 'Pause', load: 'Loading' }[s] };
 function update() {
-  if (!track) return; const now = startOf(track, track.idx) + track.pos, all = startOf(track, track.length.length);
-  $('seek').max = all; $('seek').value = now; $('time').textContent = waiting ? 'The next part is coming…' : clockText(now) + ' / ' + clockText(all) + (track === main && lesson.meta.making ? '+' : ''); $('play').textContent = playing ? 'Pause' : 'Play';
+  if (!track) return; const now = startOf(track, track.idx) + track.pos, all = startOf(track, track.length.length), more = track === main && lesson.meta.making ? '+' : '';
+  $('seek').max = all; $('seek').value = now; $('seek').ariaValueText = clockText(now) + ' of ' + clockText(all); $('time').textContent = waiting ? 'The next part is coming…' : clockText(now); $('all').textContent = clockText(all) + more; showPlay(playing ? 'pause' : 'play');
+  // One segment for each part, as wide as the part is long.
+  const segs = $('segs').children, one = segs.length < 2, size = Array(segs.length).fill(0); track.beats.forEach((b, i) => size[one ? 0 : b.scene] += track.length[i]);
+  let from = 0; size.forEach((n, i) => { segs[i].style.flexGrow = n; segs[i].firstChild.style.width = Math.max(0, Math.min(1, (now - from) / n)) * 100 + '%'; from += n });
   if (navigator.mediaSession) navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
 }
 function seekTo(s) { let i = 0; s = Math.max(0, s); while (i < track.beats.length - 1 && s >= track.length[i]) s -= track.length[i++]; if (i === track.idx && au.readyState && au.src) { au.currentTime = track.pos = Math.min(s, au.duration || s); update() } else go(i, s) }
@@ -362,15 +384,14 @@ $('miniB').onclick = () => setMini(!mini);
 let saving = false;
 $('tA').onclick = async () => {
   if (saving) return call('stopAudio'); saving = true; const t = main, l = lesson;
-  window.recording = part => $('tA').textContent = 'Saving ' + Math.floor(part * 100) + '%. Stop';
-  try { if (await call('saveAudio', { name: l.meta.title, gap: GAP, parts: t.beats.map(b => ({ text: b.say, voice: voiceOf(t, b) })) })) status('Saved the audio file.') } catch (e) { status(say(e)) } finally { saving = false; $('tA').textContent = 'Save audio' }
+  $('tA').classList.add('busy'); window.recording = part => $('tAT').textContent = 'Saving ' + Math.floor(part * 100) + '%. Stop';
+  try { if (await call('saveAudio', { name: l.meta.title, gap: GAP, parts: t.beats.map(b => ({ text: b.say, voice: voiceOf(t, b) })) })) status('Saved the audio file.') } catch (e) { status(say(e)) } finally { saving = false; $('tA').classList.remove('busy'); $('tAT').textContent = 'Save audio' }
 };
 
 function draw() {
   const b = track.beats[track.idx], s = track.scenes[b.scene]; $('scene').textContent = onScreen(s.title || ''); split($('cap'), b);
   if (track.staged && drawn !== s) { $('stage').replaceChildren(picture(s, docs)); drawn = s; $('stage').offsetWidth }
   $('stage').querySelectorAll('[data-at]').forEach(e => { e.classList.toggle('off', e.dataset.at > b.n); e.classList.toggle('now', +e.dataset.at === b.n) });
-  [...$('segs').children].forEach((e, i) => { e.className = i < b.scene ? 'past' : ''; e.ariaCurrent = i === b.scene });
   const old = script.querySelector('.now'), now = script.querySelector(`[data-i="${track.idx}"]`); if (old) { old.classList.remove('now'); old.textContent = old.textContent } if (now) { now.classList.add('now'); split(now, b) } light(); follow();
 }
 // Follow along: the sentence being spoken is lit, on screen and in the transcript.
@@ -386,13 +407,13 @@ function use(t) {
 /// The bar of parts and the transcript.
 function outline() {
   const t = track, many = t.scenes.length > 1;
-  $('stage').hidden = $('cap').hidden = !t.staged; $('scene').hidden = !t.staged; $('segs').hidden = $('prev').hidden = $('next').hidden = !many;
-  $('segs').replaceChildren(...(many ? t.scenes.map((s, i) => { const e = el('button'); e.title = s.title || ''; e.setAttribute('aria-label', 'Part ' + (i + 1) + ': ' + (s.title || '')); e.onclick = () => goScene(i); return e }) : []));
+  $('stage').hidden = $('cap').hidden = !t.staged; $('scene').hidden = !t.staged; $('prev').hidden = $('next').hidden = !many;
+  $('segs').replaceChildren(...Array.from({ length: t.scenes.length > 40 ? 1 : t.scenes.length }, () => { const e = el('span'); el('i', null, e); return e }));   // a whole book gets one plain bar
   script.replaceChildren(); t.beats.forEach((b, i) => { if (many && t.beats[i - 1]?.scene !== b.scene) el('h3', t.scenes[b.scene].title, script); const p = el('p', b.say, script); p.dataset.i = i; p.dataset.who = b.who || ''; p.onclick = () => { waiting = false; go(i) } });
 }
 function play(l, start = true) {
   clearInterval(clock); lesson = l; const m = l.made; screen('player'); status(''); if (starting) { queue = queue.filter(q => q !== starting); starting = null; keepQueue() } $('title').textContent = l.meta.title; $('ask').hidden = true; $('askS').textContent = '';
-  $('tL').textContent = { teach: 'Lesson', summarize: 'Summary', reading: 'Reading' }[l.meta.mode]; $('tQ').hidden = !m?.quiz?.length; $('tA').disabled = !!l.meta.making; showOriginal();
+  $('tL').textContent = NAMES[l.meta.mode]; $('tQ').hidden = !m?.quiz?.length; $('tA').disabled = !!l.meta.making; showOriginal();
   if (navigator.mediaSession) navigator.mediaSession.metadata = new MediaMetadata({ title: l.meta.title, artist: APP });
   main = m ? makeTrack(m.scenes, l.meta.mode === 'teach', l.meta.two) : makeTrack(readingScenes(docs), false);
   main.idx = Math.min(l.idx, main.beats.length - 1); main.pos = l.pos; quiz(); notes(); tab('lesson'); playing = start; use(main);
@@ -403,7 +424,7 @@ let asking = 0, chat = '';   // chat: the question under way
 let hush;
 function heard(text) { if ($('mic').ariaPressed !== 'true') return; $('q').value = text; clearTimeout(hush); hush = setTimeout(() => { listen(false); $('ask').querySelector('form').requestSubmit() }, 2000) }   // two quiet seconds end the question
 async function listen(on) {
-  clearTimeout(hush); $('mic').ariaPressed = String(on); $('mic').textContent = on ? 'Listening…' : 'Speak';
+  clearTimeout(hush); $('mic').ariaPressed = String(on); $('micT').textContent = on ? 'Listening…' : 'Speak';
   if (!on) return call('stopListening'); $('q').value = ''; $('askS').textContent = 'Say your question. I send it when you stop talking.';
   try { await call('listen', { language: lesson.meta.lang && lesson.meta.lang !== 'en' ? 'hi-IN' : 'en-IN' }) } catch (e) { listen(false); $('askS').textContent = say(e) }
 }
@@ -437,7 +458,7 @@ $('tL').onclick = () => { tab('lesson'); follow() }; $('tQ').onclick = () => tab
 function card(parent, q, answered) {
   const c = el('div', null, parent), order = q.options.map((text, i) => ({ text, good: i === 0, at: Math.random() })).sort((a, b) => a.at - b.at); c.className = 'card'; el('p', q.q, c);
   const buttons = order.map(o => { const b = el('button', o.text, c); b.className = 'opt'; b.onclick = () => {
-    buttons.forEach((x, i) => { x.disabled = true; if (order[i].good) { x.classList.add('right'); x.textContent = '✓ ' + order[i].text } }); if (!o.good) { b.classList.add('wrong'); b.textContent = '✕ ' + o.text }
+    buttons.forEach((x, i) => { x.disabled = true; if (order[i].good) { x.classList.add('right'); x.prepend(ui('check')) } }); if (!o.good) { b.classList.add('wrong'); b.prepend(ui('x')) }
     el('p', (o.good ? 'Yes. ' : 'Not quite. ') + (q.why || ''), c).className = 'why'; answered(o.good);
   }; return b });
   return c;
@@ -447,7 +468,7 @@ let missed = JSON.parse(localStorage.missed || '[]');
 const keepMissed = () => localStorage.missed = JSON.stringify(missed), dueNow = () => missed.filter(q => q.due <= Date.now());
 function showAgain() { const n = dueNow().length; $('again').hidden = !n; $('again').textContent = n === 1 ? 'Try 1 question you missed before' : 'Try ' + n + ' questions you missed before' }
 $('again').onclick = () => {
-  screen('review'); const R = $('review'); R.replaceChildren(); el('h2', 'Try these again', R); el('p', 'You missed these before. Get one right and it comes back later, until you know it.', R).className = 'hint';
+  screen('review'); const R = $('review'); R.replaceChildren(); el('h1', 'Try these again', R); el('p', 'You missed these before. Get one right and it comes back later, until you know it.', R).className = 'hint';
   for (const q of dueNow()) { const c = card(R, q, good => { const next = reviewNext(q, good, Date.now()); missed = missed.filter(x => x !== q); if (next) missed.push(next); keepMissed() }); const f = el('div', 'From ' + q.from); f.className = 'hint'; c.prepend(f) }
 };
 function quiz() {
@@ -471,7 +492,7 @@ function notes() {
     (n.groups || []).forEach(g => list(g.name, g.points));
     if (n.table?.rows?.length) { el('h3', n.table.caption, N); const t = el('table', null, N); const row = (r, c) => { const tr = el('tr', null, t); r.forEach(x => el(c, x, tr)) }; row(n.table.columns || [], 'th'); n.table.rows.forEach(r => row(r, 'td')) }
     list('Be careful', n.cautions);
-  } else el('p', lesson.made ? 'The notes come with the last part.' : 'Teaching and Summarize make one-page notes. Reading only reads.', N);
+  } else el('p', lesson.made ? 'The notes come with the last part.' : 'Teach me and Summarize make one-page notes. Read aloud only reads.', N);
   list('Your questions', lesson.asks.map(a => a.question + ' ' + (a.note || '')));
   const r = el('div', null, N); r.className = 'row'; const add = (text, f) => el('button', text, r).onclick = f;
   if (n) add('Download as PDF', () => call('savePDF', { name: lesson.meta.title }).catch(e => el('p', say(e), N).className = 'err'));
@@ -482,7 +503,7 @@ async function openProjectQuietly(id) { try { project = await load('projects', i
 // ---- Things sent from other apps ----
 async function arrived() {   // only fills the box; the user presses Start
   const items = await call('inbox'); if (!items.length) return; if (!$('welcome').hidden) localStorage.welcomed = 1;
-  if ($('home').hidden) { const making = lesson?.meta.making && main; goHome(making ? 'I kept your place. Open the unfinished lesson in History to carry on.' : '') } naming(false);
+  if ($('home').hidden) { const making = lesson?.meta.making && main; goHome(making ? 'I kept your place. Open the unfinished lesson below to carry on.' : '', true) } naming(false);
   $('input').value = [$('input').value.trim(), ...items].filter(Boolean).join('\n'); $('input').focus();
 }
 async function readScreen() {
